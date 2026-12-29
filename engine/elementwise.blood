@@ -1,0 +1,667 @@
+/// Elementwise arithmetic, comparison and unary operations with autograd graph recording.
+namespace bloodtorch.engine
+
+@derive(Copy, Eq)
+priv enum BinaryKind { Add, Sub, Mul, Div, Pow, Max, Min, FloorDiv, Remainder }
+
+@derive(Copy, Eq)
+priv enum CompareKind { Eq, Ne, Lt, Le, Gt, Ge }
+
+@derive(Copy, Eq)
+priv enum UnaryKind { Neg, Abs, Exp, Log, Sqrt, Sin, Cos, Tanh, Relu, Sigmoid }
+
+/// Attach an autograd node to an output tensor produced by `op`.
+priv fn finish_op(
+    mut e: Engine,
+    move out: bloodtorch.tensor.Tensor,
+    move op: bloodtorch.autograd.OpKind,
+    move inputs: Vec<bloodtorch.tensor.Tensor>,
+) -> bloodtorch.tensor.Tensor {
+    if out.requires_grad {
+        e.attach_node(move out, move op, move inputs)
+    } else {
+        out
+    }
+}
+
+priv fn binary_op_name(kind: BinaryKind) -> bloodtorch.autograd.OpKind {
+    match kind {
+        .Add => .Add
+        .Sub => .Sub
+        .Mul => .Mul
+        .Div => .Div
+        .Pow => .Pow
+        .Max => .Maximum
+        .Min => .Minimum
+        .FloorDiv => .FloorDivide
+        .Remainder => .Remainder
+    }
+}
+
+priv fn unary_op_name(kind: UnaryKind) -> bloodtorch.autograd.OpKind {
+    match kind {
+        .Neg => .Neg
+        .Abs => .Abs
+        .Exp => .Exp
+        .Log => .Log
+        .Sqrt => .Sqrt
+        .Sin => .Sin
+        .Cos => .Cos
+        .Tanh => .Tanh
+        .Relu => .Relu
+        .Sigmoid => .Sigmoid
+    }
+}
+
+priv fn binary_result_dtype(
+    kind: BinaryKind,
+    a: bloodtorch.core.DType,
+    b: bloodtorch.core.DType,
+) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
+    let p = bloodtorch.core.promote_types(a, b)?
+    match kind {
+        .Div => {
+            if p.is_floating() || p.is_complex() { p } else { bloodtorch.core.default_dtype() }
+        }
+        _ => p
+    }
+}
+
+/// Float computation for a binary op (applies to any dtype promoted to floating/exact).
+fn float_binary(kind: BinaryKind, va: f64, vb: f64) -> f64 fails { bloodtorch.core.BtError } {
+    match kind {
+        .Add => va + vb
+        .Sub => va - vb
+        .Mul => va * vb
+        .Div => va / vb
+        .Pow => va.pow(vb)
+        .Max => std.f64.maximum(va, vb)
+        .Min => std.f64.minimum(va, vb)
+        .FloorDiv => (va / vb).floor()
+        .Remainder => va - (va / vb).floor() * vb
+    }
+}
+
+/// Integer computation with two's-complement wrapping, matching PyTorch integer arithmetic.
+@overflow(wrap)
+priv fn int_binary(kind: BinaryKind, va: i64, vb: i64) -> i64 fails { bloodtorch.core.BtError } {
+    match kind {
+        .Add => va + vb
+        .Sub => va - vb
+        .Mul => va * vb
+        .Pow => {
+            if vb < 0i64 { fail bloodtorch.core.BtError.InvalidArgument }
+            let res: i64 = 1i64
+            let base: i64 = va
+            let exp: i64 = vb
+            while exp > 0i64 {
+                if exp % 2i64 == 1i64 { res = res * base }
+                base = base * base
+                exp = exp / 2i64
+            }
+            res
+        }
+        .Div => va / vb
+        .FloorDiv => floor_div_int(va, vb)?
+        .Remainder => remainder_int(va, vb)?
+        .Max => if va >= vb { va } else { vb }
+        .Min => if va <= vb { va } else { vb }
+    }
+}
+
+priv fn floor_div_int(va: i64, vb: i64) -> i64 fails { bloodtorch.core.BtError } {
+    if vb == 0i64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let q = va / vb
+    let r = va % vb
+    if r != 0i64 && ((va < 0i64) != (vb < 0i64)) { q - 1i64 } else { q }
+}
+
+priv fn remainder_int(va: i64, vb: i64) -> i64 fails { bloodtorch.core.BtError } {
+    if vb == 0i64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let r = va % vb
+    if r != 0i64 && ((r < 0i64) != (vb < 0i64)) { r + vb } else { r }
+}
+
+@overflow(wrap)
+priv fn bool_binary(kind: BinaryKind, va: bool, vb: bool) -> bool fails { bloodtorch.core.BtError } {
+    match kind {
+        .Add => va || vb
+        .Mul => va && vb
+        .Sub => fail bloodtorch.core.BtError.UnsupportedOperation
+        .Max => va || vb
+        .Min => va && vb
+        .Div => fail bloodtorch.core.BtError.UnsupportedOperation
+        .Pow => va || (vb && !va) // true^anything = true, false^0 = true
+        .FloorDiv => va && vb
+        .Remainder => vb && !va
+    }
+}
+
+priv fn complex_binary(
+    kind: BinaryKind,
+    ar: f64,
+    ai: f64,
+    br: f64,
+    bi: f64,
+) -> (f64, f64) fails { bloodtorch.core.BtError } {
+    match kind {
+        .Add => (ar + br, ai + bi)
+        .Sub => (ar - br, ai - bi)
+        .Mul => (ar * br - ai * bi, ar * bi + ai * br)
+        .Div => {
+            let den = br * br + bi * bi
+            ((ar * br + ai * bi) / den, (ai * br - ar * bi) / den)
+        }
+        .Pow => {
+            if ar == 0.0 && ai == 0.0 {
+                if br == 0.0 && bi == 0.0 { (1.0, 0.0) } else { (0.0, 0.0) }
+            } else {
+                let r = (ar * ar + ai * ai).sqrt()
+                let theta = ai.atan2(ar)
+                let lr = r.ln()
+                // (br + i bi) * (ln r + i theta)
+                let pr = br * lr - bi * theta
+                let pi = bi * lr + br * theta
+                let mag = pr.exp()
+                (mag * pi.cos(), mag * pi.sin())
+            }
+        }
+        .Max | .Min | .FloorDiv | .Remainder => fail bloodtorch.core.BtError.UnsupportedOperation
+    }
+}
+
+/// Core binary operation implementation over broadcast shapes.
+priv fn binary_op(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+    kind: BinaryKind,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.device != b.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    let out_dtype = binary_result_dtype(kind, a.dtype, b.dtype)?
+    let out_shape = bloodtorch.core.broadcast_shapes(a.shape.clone(), b.shape.clone())?
+    let a_strides = bloodtorch.core.broadcast_strides(a.shape.clone(), a.strides.clone(), out_shape.clone())?
+    let b_strides = bloodtorch.core.broadcast_strides(b.shape.clone(), b.strides.clone(), out_shape.clone())?
+    let n = bloodtorch.core.numel(out_shape.clone())
+    let es = out_dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    let track = e.grad_enabled && (a.requires_grad || b.requires_grad) && out_dtype.can_require_grad()
+
+    if out_dtype.is_complex() {
+        let es_out = out_dtype.element_size()
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let (ar, ai) = e.read_complex_elem(a, ae)?
+            let (br, bi) = e.read_complex_elem(b, be)?
+            let (rr, ri) = complex_binary(kind, ar, ai, br, bi)?
+            bloodtorch.core.store_complex(mut data, i * es_out, es_out, rr, ri)
+        }
+    } else if out_dtype.is_floating() {
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let va = e.read_f64_elem(a, ae)?
+            let vb = e.read_f64_elem(b, be)?
+            let r = float_binary(kind, va, vb)?
+            bloodtorch.core.store_scalar_f64(mut data, i * es, out_dtype, r)?
+        }
+    } else if out_dtype == .Bool {
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let va = e.read_bool_elem(a, ae)?
+            let vb = e.read_bool_elem(b, be)?
+            let r = bool_binary(kind, va, vb)?
+            bloodtorch.core.store_scalar_bool(mut data, i * es, out_dtype, r)?
+        }
+    } else {
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let va = e.read_i64_elem(a, ae)?
+            let vb = e.read_i64_elem(b, be)?
+            let r = int_binary(kind, va, vb)?
+            bloodtorch.core.store_scalar_i64(mut data, i * es, out_dtype, r)?
+        }
+    }
+
+    let out = e.tensor_from_bytes(move data, out_dtype, out_shape, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [a.clone(), b.clone()]
+        finish_op(mut e, move out, binary_op_name(kind), move inputs)
+    } else {
+        out
+    }
+}
+
+pub fn Engine.add(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Add)?
+}
+
+pub fn Engine.sub(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Sub)?
+}
+
+pub fn Engine.mul(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Mul)?
+}
+
+pub fn Engine.div(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Div)?
+}
+
+pub fn Engine.pow(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Pow)?
+}
+
+pub fn Engine.maximum(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Max)?
+}
+
+pub fn Engine.minimum(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Min)?
+}
+
+pub fn Engine.floor_divide(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .FloorDiv)?
+}
+
+pub fn Engine.remainder(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    binary_op(mut e, a, b, .Remainder)?
+}
+
+/// Comparison kernel; always yields a Bool tensor with no grad tracking.
+priv fn compare_op(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+    kind: CompareKind,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.device != b.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    let out_shape = bloodtorch.core.broadcast_shapes(a.shape.clone(), b.shape.clone())?
+    let a_strides = bloodtorch.core.broadcast_strides(a.shape.clone(), a.strides.clone(), out_shape.clone())?
+    let b_strides = bloodtorch.core.broadcast_strides(b.shape.clone(), b.strides.clone(), out_shape.clone())?
+    let n = bloodtorch.core.numel(out_shape.clone())
+    let data = Vec.filled<u8>(n, 0u8)
+    let use_complex = a.dtype.is_complex() || b.dtype.is_complex()
+    if use_complex {
+        if !(kind == .Eq || kind == .Ne) { fail bloodtorch.core.BtError.UnsupportedOperation }
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let (ar, ai) = e.read_complex_elem(a, ae)?
+            let (br, bi) = e.read_complex_elem(b, be)?
+            let eq = ar == br && ai == bi
+            let r = if kind == .Eq { eq } else { !eq }
+            bloodtorch.core.store_bool(mut data, i, r)
+        }
+    } else if a.dtype.is_floating() || b.dtype.is_floating() {
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let va = e.read_f64_elem(a, ae)?
+            let vb = e.read_f64_elem(b, be)?
+            let r = match kind {
+                .Eq => va == vb
+                .Ne => va != vb
+                .Lt => va < vb
+                .Le => va <= vb
+                .Gt => va > vb
+                .Ge => va >= vb
+            }
+            bloodtorch.core.store_bool(mut data, i, r)
+        }
+    } else if a.dtype == .Bool && b.dtype == .Bool {
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let va = e.read_bool_elem(a, ae)?
+            let vb = e.read_bool_elem(b, be)?
+            let r = match kind {
+                .Eq => va == vb
+                .Ne => va != vb
+                .Lt => !va && vb
+                .Le => !va || vb
+                .Gt => va && !vb
+                .Ge => va || !vb
+            }
+            bloodtorch.core.store_bool(mut data, i, r)
+        }
+    } else {
+        for i in 0..n {
+            let ae = a.storage_offset + bloodtorch.core.storage_index(out_shape, a_strides, i)
+            let be = b.storage_offset + bloodtorch.core.storage_index(out_shape, b_strides, i)
+            let va = e.read_i64_elem(a, ae)?
+            let vb = e.read_i64_elem(b, be)?
+            let r = match kind {
+                .Eq => va == vb
+                .Ne => va != vb
+                .Lt => va < vb
+                .Le => va <= vb
+                .Gt => va > vb
+                .Ge => va >= vb
+            }
+            bloodtorch.core.store_bool(mut data, i, r)
+        }
+    }
+    let out_shape_moved = out_shape
+    e.tensor_from_bytes(move data, .Bool, out_shape_moved, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+pub fn Engine.eq(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    compare_op(mut e, a, b, .Eq)?
+}
+
+pub fn Engine.ne(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    compare_op(mut e, a, b, .Ne)?
+}
+
+pub fn Engine.lt(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    compare_op(mut e, a, b, .Lt)?
+}
+
+pub fn Engine.le(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    compare_op(mut e, a, b, .Le)?
+}
+
+pub fn Engine.gt(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    compare_op(mut e, a, b, .Gt)?
+}
+
+pub fn Engine.ge(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    compare_op(mut e, a, b, .Ge)?
+}
+
+priv fn unary_result_dtype(
+    kind: UnaryKind,
+    dt: bloodtorch.core.DType,
+) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
+    if dt.is_quantized() { fail bloodtorch.core.BtError.UnsupportedDType }
+    match kind {
+        .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh | .Sigmoid => {
+            if dt.is_complex() { dt } else if dt.is_floating() { dt } else { bloodtorch.core.default_dtype() }
+        }
+        .Abs => {
+            if dt == .Complex64 { .F32 } else if dt == .Complex128 { .F64 } else { dt }
+        }
+        _ => dt
+    }
+}
+
+priv fn unary_op(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    kind: UnaryKind,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out_dtype = unary_result_dtype(kind, t.dtype)?
+    if t.dtype == .Bool && (kind == .Neg || kind == .Abs || kind == .Relu) {
+        fail bloodtorch.core.BtError.UnsupportedOperation
+    }
+    let n = t.numel()
+    let es = out_dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    let differentiable = !(kind == .Abs && false)
+    let track = e.grad_enabled && t.requires_grad && out_dtype.can_require_grad() && differentiable
+
+    if out_dtype.is_complex() {
+        let es_out = out_dtype.element_size()
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let (ar, ai) = e.read_complex_elem(t, elem)?
+            let (rr, ri) = complex_unary(kind, ar, ai)?
+            bloodtorch.core.store_complex(mut data, i * es_out, es_out, rr, ri)
+        }
+    } else if out_dtype.is_floating() {
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = if out_dtype.is_complex() { 0.0 } else if t.dtype.is_complex() {
+                let (re, _) = e.read_complex_elem(t, elem)?
+                re
+            } else if kind == .Abs && t.dtype.is_complex() {
+                0.0
+            } else {
+                e.read_f64_elem(t, elem)?
+            }
+            let r = float_unary(kind, v)?
+            bloodtorch.core.store_scalar_f64(mut data, i * es, out_dtype, r)?
+        }
+    } else if out_dtype == .Bool {
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let vb = e.read_bool_elem(t, elem)?
+            let r = match kind {
+                .Neg => vb
+                .Abs => vb
+                .Relu => vb
+                .Sigmoid => vb
+                .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh => vb
+            }
+            bloodtorch.core.store_scalar_bool(mut data, i, out_dtype, r)?
+        }
+    } else {
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let vi = e.read_i64_elem(t, elem)?
+            let r = int_unary(kind, vi)?
+            bloodtorch.core.store_scalar_i64(mut data, i * es, out_dtype, r)?
+        }
+    }
+    let out = e.tensor_from_bytes(move data, out_dtype, t.shape.clone(), track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        finish_op(mut e, move out, unary_op_name(kind), move inputs)
+    } else {
+        out
+    }
+}
+
+fn float_unary(kind: UnaryKind, v: f64) -> f64 fails { bloodtorch.core.BtError } {
+    match kind {
+        .Neg => -v
+        .Abs => if v < 0.0 { -v } else { v }
+        .Exp => v.exp()
+        .Log => v.ln()
+        .Sqrt => v.sqrt()
+        .Sin => v.sin()
+        .Cos => v.cos()
+        .Tanh => v.tanh()
+        .Relu => if v > 0.0 { v } else { 0.0 }
+        .Sigmoid => 1.0 / (1.0 + (-v).exp())
+    }
+}
+
+@overflow(wrap)
+priv fn int_unary(kind: UnaryKind, v: i64) -> i64 fails { bloodtorch.core.BtError } {
+    match kind {
+        .Neg => -v
+        .Abs => if v < 0i64 { -v } else { v }
+        .Relu => if v > 0i64 { v } else { 0i64 }
+        .Sigmoid => if v > 0i64 { 1i64 } else { 0i64 }
+        .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh => fail bloodtorch.core.BtError.UnsupportedOperation
+    }
+}
+
+priv fn complex_unary(kind: UnaryKind, ar: f64, ai: f64) -> (f64, f64) fails { bloodtorch.core.BtError } {
+    match kind {
+        .Neg => (-ar, -ai)
+        .Exp => {
+            let mag = ar.exp()
+            (mag * ai.cos(), mag * ai.sin())
+        }
+        .Log => {
+            let r = (ar * ar + ai * ai).sqrt()
+            (r.ln(), ai.atan2(ar))
+        }
+        .Sqrt => {
+            let r = (ar * ar + ai * ai).sqrt()
+            let theta = ai.atan2(ar)
+            let mag = r.sqrt()
+            (mag * (theta / 2.0).cos(), mag * (theta / 2.0).sin())
+        }
+        .Abs => ((ar * ar + ai * ai).sqrt(), 0.0)
+        .Sin => {
+            let ea = ar.exp()
+            let eb = (-ar).exp()
+            let ch = (ea + eb) / 2.0
+            let sh = (ea - eb) / 2.0
+            (sh * ai.cos(), ch * ai.sin())
+        }
+        .Cos => {
+            let ea = ar.exp()
+            let eb = (-ar).exp()
+            let ch = (ea + eb) / 2.0
+            let sh = (ea - eb) / 2.0
+            (ch * ai.cos(), -sh * ai.sin())
+        }
+        .Tanh => {
+            let (sr, si) = complex_unary(.Sin, ar, ai)?
+            // tanh(x) = -i * tan(i x); use closed form via exp
+            let e2r = (2.0 * ar).exp()
+            let c = (2.0 * ai).cos()
+            let s = (2.0 * ai).sin()
+            let den = e2r + 2.0 * c + (-2.0 * ar).exp()
+            let _ = (sr, si)
+            ((e2r - 1.0) / den, (2.0 * e2r * s) / den)
+        }
+        .Relu => (if ar > 0.0 { ar } else { 0.0 }, 0.0)
+        .Sigmoid => {
+            // 1 / (1 + exp(-z))
+            let (er, ei) = complex_unary(.Exp, -ar, -ai)?
+            let dr = 1.0 + er
+            let di = ei
+            let den = dr * dr + di * di
+            (dr / den, -di / den)
+        }
+    }
+}
+
+pub fn Engine.neg(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Neg)?
+}
+
+pub fn Engine.abs(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Abs)?
+}
+
+pub fn Engine.exp(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Exp)?
+}
+
+pub fn Engine.log(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Log)?
+}
+
+pub fn Engine.sqrt(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Sqrt)?
+}
+
+pub fn Engine.sin(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Sin)?
+}
+
+pub fn Engine.cos(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Cos)?
+}
+
+pub fn Engine.tanh(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Tanh)?
+}
+
+pub fn Engine.relu(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Relu)?
+}
+
+pub fn Engine.sigmoid(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    unary_op(mut e, t, .Sigmoid)?
+}

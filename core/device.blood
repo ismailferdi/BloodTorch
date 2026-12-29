@@ -1,0 +1,14 @@
+/// Device abstraction. CPU is the only backend in the first release; future accelerators
+/// register a backend and extend this enum without changing tensor metadata.
+namespace bloodtorch.core
+
+@derive(Copy, Eq, std.Show)
+pub enum Device { Cpu }
+
+pub fn Device.name(d: Device) -> str {
+    match d { .Cpu => "cpu" }
+}
+
+pub fn Device.is_cpu(d: Device) -> bool {
+    match d { .Cpu => true }
+}

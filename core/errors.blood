@@ -1,0 +1,28 @@
+/// Core error type shared by all BloodTorch subsystems.
+namespace bloodtorch.core
+
+@derive(Copy, Eq, std.Show)
+pub enum BtError {
+    ShapeMismatch,
+    BroadcastIncompatible,
+    InvalidShape,
+    InvalidDimension,
+    InvalidReshape,
+    InvalidIndex,
+    InvalidArgument,
+    StorageOutOfBounds,
+    StorageNotFound,
+    UnsupportedDType,
+    UnsupportedOperation,
+    NotDifferentiable,
+    AutogradNotApplicable,
+    DeviceMismatch,
+    DTypeMismatch,
+    EmptyStorage,
+    InvalidPermutation,
+    InvalidDTypeConversion,
+    RandomState,
+    NotContiguous,
+    GraphCycle,
+    SerializationError,
+}

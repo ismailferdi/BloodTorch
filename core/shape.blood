@@ -1,0 +1,151 @@
+/// Shape, stride and broadcasting utilities. Shapes and strides use i64 like PyTorch.
+namespace bloodtorch.core
+
+/// Validate that every dimension is non-negative.
+pub fn check_shape(shape: Vec<i64>) -> () fails { BtError } {
+    for d in shape {
+        if d < 0i64 { fail BtError.InvalidShape }
+    }
+}
+
+/// Number of elements described by `shape` (an empty shape is one scalar).
+pub fn numel(shape: Vec<i64>) -> u64 {
+    let n: u64 = 1u64
+    for d in shape {
+        if d == 0i64 { return 0u64 }
+        n *= d.to_u64()
+    }
+    n
+}
+
+/// Row-major contiguous strides for `shape`.
+pub fn contiguous_strides(shape: Vec<i64>) -> Vec<i64> {
+    let n = shape.len()
+    let out = Vec.filled<i64>(n, 1i64)
+    let acc: i64 = 1i64
+    let i = n
+    while i > 0u64 {
+        i -= 1u64
+        out[i] = acc
+        acc *= shape[i]
+    }
+    out
+}
+
+/// Rank of a shape.
+pub fn rank(shape: Vec<i64>) -> u64 { shape.len() }
+
+/// Whether two shapes are identical.
+pub fn shapes_equal(a: Vec<i64>, b: Vec<i64>) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i] != b[i] { return false }
+    }
+    true
+}
+
+/// Normalize a possibly negative dimension index into `0..rank`.
+pub fn normalize_dim(dim: i64, ndim: u64) -> u64 fails { BtError } {
+    let r = ndim.to_i64()
+    let d = if dim < 0i64 { dim + r } else { dim }
+    if d < 0i64 || d >= r { fail BtError.InvalidDimension }
+    d.to_u64()
+}
+
+/// Normalize a list of dimensions, rejecting duplicates and out-of-range entries.
+pub fn normalize_dims(dims: Vec<i64>, ndim: u64) -> Vec<u64> fails { BtError } {
+    let out: Vec<u64> = Vec.with_capacity<u64>(dims.len())
+    for dim in dims {
+        let d = normalize_dim(dim, ndim)?
+        let dup = false
+        for seen in out {
+            if seen == d { dup = true }
+        }
+        if dup { fail BtError.InvalidDimension }
+        out.push(d)
+    }
+    out
+}
+
+/// Output shape for binary broadcasting of `a` and `b`.
+pub fn broadcast_shapes(a: Vec<i64>, b: Vec<i64>) -> Vec<i64> fails { BtError } {
+    let ra = a.len()
+    let rb = b.len()
+    let r = if ra >= rb { ra } else { rb }
+    let out = Vec.with_capacity<i64>(r)
+    for k in 0..r {
+        let ia: i64 = k.to_i64() - (r - ra).to_i64()
+        let ib: i64 = k.to_i64() - (r - rb).to_i64()
+        let da: i64 = if ia >= 0i64 { a[ia.to_u64()] } else { 1i64 }
+        let db: i64 = if ib >= 0i64 { b[ib.to_u64()] } else { 1i64 }
+        check_shape([da, db])?
+        let d: i64 = if da == 1i64 { db } else if db == 1i64 { da } else if da == db { da } else {
+            fail BtError.BroadcastIncompatible
+        }
+        out.push(d)
+    }
+    out
+}
+
+/// Strides of a tensor with `shape`/`strides` viewed at `out_shape` (zero-stride broadcast).
+pub fn broadcast_strides(shape: Vec<i64>, strides: Vec<i64>, out_shape: Vec<i64>) -> Vec<i64> fails { BtError } {
+    let ro = out_shape.len()
+    let ri = shape.len()
+    if ri > ro { fail BtError.BroadcastIncompatible }
+    let offset = ro - ri
+    let out = Vec.filled<i64>(ro, 0i64)
+    for k in 0..ri {
+        let os = offset + k
+        if shape[k] == out_shape[os] && shape[k] != 1i64 {
+            out[os] = strides[k]
+        } else if shape[k] == 1i64 {
+            // A size-1 dimension broadcasts with zero stride regardless of its stored stride.
+            out[os] = 0i64
+        } else {
+            fail BtError.BroadcastIncompatible
+        }
+    }
+    out
+}
+
+/// Storage offset (in elements) for `linear` when iterating `shape` with `strides`.
+pub fn storage_index(shape: Vec<i64>, strides: Vec<i64>, linear: u64) -> i64 {
+    let n = shape.len()
+    let rem = linear
+    let off: i64 = 0i64
+    let k = n
+    while k > 0u64 {
+        k -= 1u64
+        let d = shape[k].to_u64()
+        if d == 0u64 { continue }
+        let coord = rem % d
+        rem /= d
+        off += coord.to_i64() * strides[k]
+    }
+    off
+}
+
+/// Whether `shape`/`strides` describe a contiguous layout (size-1 dims are flexible).
+pub fn is_contiguous(shape: Vec<i64>, strides: Vec<i64>) -> bool {
+    if shape.len() != strides.len() { return false }
+    let expected: i64 = 1i64
+    let k = shape.len()
+    while k > 0u64 {
+        k -= 1u64
+        let d = shape[k]
+        if d == 1i64 { continue }
+        if d != 0i64 && strides[k] != expected { return false }
+        expected *= d
+    }
+    true
+}
+
+/// Output strides for a contiguous tensor of `shape`.
+pub fn make_contiguous_strides(shape: Vec<i64>) -> Vec<i64> {
+    contiguous_strides(shape)
+}
+
+/// Map a linear index over `out_shape` to the input offset using broadcast strides.
+pub fn broadcast_offset(out_shape: Vec<i64>, strides: Vec<i64>, linear: u64) -> i64 {
+    storage_index(out_shape, strides, linear)
+}

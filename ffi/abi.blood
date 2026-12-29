@@ -1,0 +1,422 @@
+/// C ABI exported for the Python and other-language frontends. All tensor computation
+/// stays in Blood; this layer marshals handles, buffers and scalar arguments.
+namespace bloodtorch.ffi
+
+/// Status codes returned by exported functions: 0 = ok, 1 = absent (e.g. no grad),
+/// negative = BtError mapped by `status_of`, -30 = invalid engine handle.
+pub fn status_of(err: bloodtorch.core.BtError) -> i32 {
+    match err {
+        .ShapeMismatch => -1
+        .BroadcastIncompatible => -2
+        .InvalidShape => -3
+        .InvalidDimension => -4
+        .InvalidReshape => -5
+        .InvalidIndex => -6
+        .InvalidArgument => -7
+        .StorageOutOfBounds => -8
+        .StorageNotFound => -9
+        .UnsupportedDType => -10
+        .UnsupportedOperation => -11
+        .NotDifferentiable => -12
+        .AutogradNotApplicable => -13
+        .DeviceMismatch => -14
+        .DTypeMismatch => -15
+        .EmptyStorage => -16
+        .InvalidPermutation => -17
+        .InvalidDTypeConversion => -18
+        .RandomState => -19
+        .NotContiguous => -20
+        .GraphCycle => -21
+        .SerializationError => -22
+    }
+}
+
+/// Convert a C dtype code into DType.
+pub fn dtype_from_code(code: i32) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
+    match code {
+        0 => .Bool
+        1 => .U8
+        2 => .I8
+        3 => .I16
+        4 => .I32
+        5 => .I64
+        6 => .F16
+        7 => .BF16
+        8 => .F32
+        9 => .F64
+        10 => .Complex64
+        11 => .Complex128
+        12 => .QInt8
+        13 => .QUInt8
+        14 => .QInt32
+        15 => .QInt16
+        16 => .QUInt4x2
+        17 => .QUInt2x4
+        _ => fail bloodtorch.core.BtError.UnsupportedDType
+    }
+}
+
+pub fn dtype_to_code(d: bloodtorch.core.DType) -> i32 {
+    match d {
+        .Bool => 0
+        .U8 => 1
+        .I8 => 2
+        .I16 => 3
+        .I32 => 4
+        .I64 => 5
+        .F16 => 6
+        .BF16 => 7
+        .F32 => 8
+        .F64 => 9
+        .Complex64 => 10
+        .Complex128 => 11
+        .QInt8 => 12
+        .QUInt8 => 13
+        .QInt32 => 14
+        .QInt16 => 15
+        .QUInt4x2 => 16
+        .QUInt2x4 => 17
+    }
+}
+
+const INVALID_ENGINE: i32 = -30i32
+
+priv fn result_status(
+    res: Option<Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>,
+    mut out: u64,
+) -> i32 {
+    match res {
+        .None => INVALID_ENGINE
+        .Some(r) => match r {
+            .Ok(t) => {
+                out = t.id
+                0
+            }
+            .Err(e) => status_of(e)
+        }
+    }
+}
+
+/// Create a new Engine and return an opaque handle (0 on failure).
+@export("bt_engine_new")
+pub fn bt_engine_new() -> u64 {
+    let e = bloodtorch.engine.Engine.new()
+    let res = std.hot.try_box_new_shared<bloodtorch.engine.Engine>(move e)
+    match res {
+        .Ok(h) => h
+        .Err(_) => 0u64
+    }
+}
+
+
+@export("bt_engine_free")
+pub fn bt_engine_free(handle: u64) -> i32 {
+    if handle == 0u64 { return 0i32 }
+    if std.hot.try_box_drop<bloodtorch.engine.Engine>(handle) { 0i32 } else { INVALID_ENGINE }
+}
+
+
+@export("bt_set_grad_enabled")
+pub fn bt_set_grad_enabled(handle: u64, enabled: bool) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, bool>(handle, |mut e| {
+        let _ = e.set_grad_enabled(enabled)
+        true
+    })
+    match res {
+        .Some(_) => 0i32
+        .None => INVALID_ENGINE
+    }
+}
+
+
+@export("bt_zero_grad")
+pub fn bt_zero_grad(handle: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, bool>(handle, |mut e| {
+        e.zero_grad()
+        true
+    })
+    match res {
+        .Some(_) => 0i32
+        .None => INVALID_ENGINE
+    }
+}
+
+
+@export("bt_tensor_f64")
+pub fn bt_tensor_f64(
+    handle: u64,
+    data: [f64],
+    shape: [i64],
+    dtype_code: i32,
+    requires_grad: bool,
+    mut out: u64,
+) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            let sh = shape.to_vec()
+            e.tensor_f64(data, sh, dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+
+@export("bt_tensor_i64")
+pub fn bt_tensor_i64(
+    handle: u64,
+    data: [i64],
+    shape: [i64],
+    dtype_code: i32,
+    requires_grad: bool,
+    mut out: u64,
+) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            let sh = shape.to_vec()
+            e.tensor_i64(data, sh, dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+
+@export("bt_tensor_bool")
+pub fn bt_tensor_bool(
+    handle: u64,
+    data: [u8],
+    shape: [i64],
+    dtype_code: i32,
+    requires_grad: bool,
+    mut out: u64,
+) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            let sh = shape.to_vec()
+            let bools: Vec<bool> = Vec.with_capacity<bool>(data.len())
+            for i in 0..data.len() { bools.push(data[i] != 0u8) }
+            e.tensor_bool(bools, sh, dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+
+@export("bt_zeros")
+pub fn bt_zeros(
+    handle: u64,
+    shape: [i64],
+    dtype_code: i32,
+    requires_grad: bool,
+    mut out: u64,
+) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.zeros(shape.to_vec(), dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+
+@export("bt_ones")
+pub fn bt_ones(
+    handle: u64,
+    shape: [i64],
+    dtype_code: i32,
+    requires_grad: bool,
+    mut out: u64,
+) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.ones(shape.to_vec(), dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+
+@export("bt_full")
+pub fn bt_full(
+    handle: u64,
+    shape: [i64],
+    value: f64,
+    dtype_code: i32,
+    requires_grad: bool,
+    mut out: u64,
+) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.full(shape.to_vec(), value, dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+
+@export("bt_backward")
+pub fn bt_backward(handle: u64, a: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.backward(ta)?
+            true
+        }
+    })
+    match res {
+        .None => INVALID_ENGINE
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(e) => status_of(e)
+        }
+    }
+}
+
+
+@export("bt_grad")
+pub fn bt_grad(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<u64, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            let g = e.grad(ta)
+            match g {
+                .Some(gt) => gt.id
+                .None => 0u64
+            }
+        }
+    })
+    match res {
+        .None => INVALID_ENGINE
+        .Some(r) => match r {
+            .Ok(id) => {
+                if id == 0u64 { 1i32 } else { out = id; 0i32 }
+            }
+            .Err(e) => status_of(e)
+        }
+    }
+}
+
+
+@export("bt_tensor_ndim")
+pub fn bt_tensor_ndim(handle: u64, a: u64) -> i64 {
+    let res = std.hot.try_with_box<bloodtorch.engine.Engine, Result<i64, bloodtorch.core.BtError>>(handle, |e| {
+        try {
+            let tv = e.must_tensor(a)?
+            tv.rank().to_i64()
+        }
+    })
+    match res {
+        .Some(r) => match r {
+            .Ok(v) => v
+            .Err(_) => -1i64
+        }
+        .None => -1i64
+    }
+}
+
+
+@export("bt_tensor_copy_shape")
+pub fn bt_tensor_copy_shape(handle: u64, a: u64, mut out: [i64]) -> i32 {
+    let res = std.hot.try_with_box<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |e| {
+        try {
+            let t = e.must_tensor(a)?
+            if t.rank() > out.len() { fail bloodtorch.core.BtError.InvalidArgument }
+            for i in 0..t.rank() { out[i] = t.shape[i] }
+            true
+        }
+    })
+    match res {
+        .None => INVALID_ENGINE
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(e) => status_of(e)
+        }
+    }
+}
+
+
+@export("bt_tensor_numel")
+pub fn bt_tensor_numel(handle: u64, a: u64) -> i64 {
+    let res = std.hot.try_with_box<bloodtorch.engine.Engine, Result<i64, bloodtorch.core.BtError>>(handle, |e| {
+        try {
+            let tv = e.must_tensor(a)?
+            tv.numel().to_i64()
+        }
+    })
+    match res {
+        .Some(r) => match r {
+            .Ok(v) => v
+            .Err(_) => -1i64
+        }
+        .None => -1i64
+    }
+}
+
+
+@export("bt_tensor_dtype_code")
+pub fn bt_tensor_dtype_code(handle: u64, a: u64) -> i32 {
+    let res = std.hot.try_with_box<bloodtorch.engine.Engine, Result<i32, bloodtorch.core.BtError>>(handle, |e| {
+        try {
+            let tv = e.must_tensor(a)?
+            dtype_to_code(tv.dtype)
+        }
+    })
+    match res {
+        .Some(r) => match r {
+            .Ok(v) => v
+            .Err(_) => -1i32
+        }
+        .None => INVALID_ENGINE
+    }
+}
+
+
+@export("bt_tensor_to_f64")
+pub fn bt_tensor_to_f64(handle: u64, a: u64, mut out: [f64]) -> i32 {
+    let res = std.hot.try_with_box<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |e| {
+        try {
+            let t = e.must_tensor(a)?
+            let n = t.numel()
+            if n > out.len() { fail bloodtorch.core.BtError.InvalidArgument }
+            for i in 0..n {
+                out[i] = e.read_f64(t, i)?
+            }
+            true
+        }
+    })
+    match res {
+        .None => INVALID_ENGINE
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(e) => status_of(e)
+        }
+    }
+}
+
+
+@export("bt_tensor_item_f64")
+pub fn bt_tensor_item_f64(handle: u64, a: u64, mut out: f64) -> i32 {
+    let res = std.hot.try_with_box<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |e| {
+        try {
+            let t = e.must_tensor(a)?
+            out = e.item(t)?
+            true
+        }
+    })
+    match res {
+        .None => INVALID_ENGINE
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(e) => status_of(e)
+        }
+    }
+}
+
+
+@export("bt_test")
+pub fn bt_test(x: i64) -> i64 { x + 1i64 }

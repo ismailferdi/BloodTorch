@@ -1,0 +1,57 @@
+/// Dtype conversion (PyTorch `Tensor.to` / `Tensor.type` conversion semantics).
+namespace bloodtorch.engine
+
+/// Convert `t` to `dtype`.
+pub fn Engine.cast(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dtype: bloodtorch.core.DType,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !dtype.is_supported() { fail bloodtorch.core.BtError.UnsupportedDType }
+    if t.dtype == dtype { return t.clone() }
+    let n = t.numel()
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+        if t.dtype.is_complex() {
+            let (ar, ai) = e.read_complex_elem(t, elem)?
+            if dtype.is_complex() {
+                bloodtorch.core.store_complex(mut data, i * es, es, ar, ai)
+            } else if dtype == .Bool {
+                bloodtorch.core.store_scalar_bool(mut data, i * es, dtype, ar != 0.0 || ai != 0.0)?
+            } else {
+                bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, ar)?
+            }
+        } else if t.dtype == .Bool {
+            let vb = e.read_bool_elem(t, elem)?
+            if dtype.is_complex() {
+                bloodtorch.core.store_complex(mut data, i * es, es, if vb { 1.0 } else { 0.0 }, 0.0)
+            } else {
+                bloodtorch.core.store_scalar_bool(mut data, i * es, dtype, vb)?
+            }
+        } else if t.dtype.is_floating() {
+            let v = e.read_f64_elem(t, elem)?
+            if dtype.is_complex() {
+                bloodtorch.core.store_complex(mut data, i * es, es, v, 0.0)
+            } else {
+                bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, v)?
+            }
+        } else {
+            let v = e.read_i64_elem(t, elem)?
+            if dtype.is_complex() {
+                bloodtorch.core.store_complex(mut data, i * es, es, v.to_f64(), 0.0)
+            } else {
+                bloodtorch.core.store_scalar_i64(mut data, i * es, dtype, v)?
+            }
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && dtype.can_require_grad() && t.dtype.can_require_grad()
+    let out = e.tensor_from_bytes(move data, dtype, t.shape.clone(), track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Cast { to: dtype }, move inputs)
+    } else {
+        out
+    }
+}

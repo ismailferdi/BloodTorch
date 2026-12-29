@@ -1,0 +1,71 @@
+/// Owned raw byte storage. A Storage is uniquely owned by an Engine's storage arena;
+/// tensors refer to it by index plus offset/strides (views share storage).
+namespace bloodtorch.core
+
+pub struct Storage {
+    pub data: Vec<u8>
+    pub dtype: DType
+    pub device: Device
+}
+
+/// Allocate zero-filled storage for `nbytes` bytes.
+pub fn Storage.new(nbytes: u64, dtype: DType, device: Device) -> Storage {
+    Storage {
+        data: Vec.filled<u8>(nbytes, 0u8)
+        dtype: dtype
+        device: device
+    }
+}
+
+/// Wrap an already-encoded byte buffer.
+pub fn Storage.from_bytes(move data: Vec<u8>, dtype: DType, device: Device) -> Storage {
+    Storage { data: data, dtype: dtype, device: device }
+}
+
+pub fn Storage.nbytes(s: Storage) -> u64 { s.data.len() }
+
+pub fn Storage.numel(s: Storage) -> u64 {
+    let es = s.dtype.element_size()
+    if es == 0u64 { 0u64 } else { s.data.len() / es }
+}
+
+pub fn Storage.is_empty(s: Storage) -> bool { s.data.is_empty() }
+
+/// Byte offset of element `elem` in this storage.
+pub fn Storage.byte_offset(s: Storage, elem: i64) -> u64 fails { BtError } {
+    if elem < 0i64 { fail BtError.StorageOutOfBounds }
+    let off = elem.to_u64() * s.dtype.element_size()
+    if off + s.dtype.element_size() > s.data.len() { fail BtError.StorageOutOfBounds }
+    off
+}
+
+/// Write an f64-convertible value at logical element `elem`.
+pub fn Storage.write_f64(mut s: Storage, elem: i64, v: f64) -> () fails { BtError } {
+    let es = s.dtype.element_size()
+    if elem < 0i64 { fail BtError.StorageOutOfBounds }
+    let off = elem.to_u64() * es
+    if off + es > s.data.len() { fail BtError.StorageOutOfBounds }
+    store_scalar_f64(mut s.data, off, s.dtype, v)?
+}
+
+/// Write an i64-convertible value at logical element `elem`.
+pub fn Storage.write_i64(mut s: Storage, elem: i64, v: i64) -> () fails { BtError } {
+    let es = s.dtype.element_size()
+    if elem < 0i64 { fail BtError.StorageOutOfBounds }
+    let off = elem.to_u64() * es
+    if off + es > s.data.len() { fail BtError.StorageOutOfBounds }
+    store_scalar_i64(mut s.data, off, s.dtype, v)?
+}
+
+/// Write a complex value at logical element `elem`.
+pub fn Storage.write_complex(mut s: Storage, elem: i64, re: f64, im: f64) -> () fails { BtError } {
+    let es = s.dtype.element_size()
+    if elem < 0i64 { fail BtError.StorageOutOfBounds }
+    let off = elem.to_u64() * es
+    if off + es > s.data.len() { fail BtError.StorageOutOfBounds }
+    if !s.dtype.is_complex() {
+        store_scalar_f64(mut s.data, off, s.dtype, re)?
+    } else {
+        store_complex(mut s.data, off, es, re, im)
+    }
+}

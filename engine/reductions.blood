@@ -1,0 +1,277 @@
+/// Reductions: sum and mean (full-tensor and dimension variants), with autograd recording.
+namespace bloodtorch.engine
+
+/// Build the output shape for reducing along normalized dimensions `dims`.
+priv fn reduced_out_shape(
+    shape: Vec<i64>,
+    dims: Vec<u64>,
+    keepdim: bool,
+) -> (Vec<i64>, Vec<i64>, Vec<i64>) {
+    let ndim = shape.len()
+    let kept = Vec.filled<bool>(ndim, true)
+    for d in dims { kept[d] = false }
+    let out_shape: Vec<i64> = Vec.new()
+    let out_pos = Vec.filled<i64>(ndim, -1i64)
+    let pos: u64 = 0u64
+    for k in 0..ndim {
+        if kept[k] {
+            out_shape.push(shape[k])
+            out_pos[k] = pos.to_i64()
+            pos += 1u64
+        } else if keepdim {
+            out_shape.push(1i64)
+            pos += 1u64
+        }
+    }
+    let out_strides = bloodtorch.core.contiguous_strides(out_shape.clone())
+    let map_strides = Vec.filled<i64>(ndim, 0i64)
+    for k in 0..ndim {
+        let p = out_pos[k]
+        if p >= 0i64 { map_strides[k] = out_strides[p.to_u64()] }
+    }
+    (out_shape, map_strides, out_pos)
+}
+
+/// Map every input linear index to its output linear index for a reduction.
+priv fn reduction_plan(shape: Vec<i64>, map_strides: Vec<i64>) -> Vec<u64> {
+    let n = bloodtorch.core.numel(shape)
+    let plan: Vec<u64> = Vec.with_capacity<u64>(n)
+    let ndim = shape.len()
+    for lin in 0..n {
+        let rem = lin
+        let oi: u64 = 0u64
+        let k = ndim
+        while k > 0u64 {
+            k -= 1u64
+            let d = shape[k].to_u64()
+            if d == 0u64 { continue }
+            let coord = rem % d
+            rem /= d
+            let s = map_strides[k]
+            if s > 0i64 { oi += coord * s.to_u64() }
+        }
+        plan.push(oi)
+    }
+    plan
+}
+
+/// Sum along normalized dimensions `dims`.
+pub fn Engine.sum_norm_dims(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<u64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if dims.len() == 0u64 { return e.clone_tensor(t)? }
+    let out_dtype = bloodtorch.core.reduction_dtype(t.dtype)?
+    let (out_shape, map_strides, _pos) = reduced_out_shape(t.shape.clone(), dims.clone(), keepdim)
+    let out_numel = bloodtorch.core.numel(out_shape.clone())
+    let plan = reduction_plan(t.shape.clone(), map_strides.clone())
+    let n = t.numel()
+    let es = out_dtype.element_size()
+    let data = Vec.filled<u8>(out_numel * es, 0u8)
+    if out_dtype.is_complex() {
+        let rr = Vec.filled<f64>(out_numel, 0.0)
+        let ri = Vec.filled<f64>(out_numel, 0.0)
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let (ar, ai) = e.read_complex_elem(t, elem)?
+            let oi = plan[i]
+            rr[oi] = rr[oi] + ar
+            ri[oi] = ri[oi] + ai
+        }
+        for i in 0..out_numel {
+            bloodtorch.core.store_complex(mut data, i * es, es, rr[i], ri[i])
+        }
+    } else if out_dtype.is_floating() {
+        let acc = Vec.filled<f64>(out_numel, 0.0)
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = e.read_f64_elem(t, elem)?
+            let oi = plan[i]
+            acc[oi] = acc[oi] + v
+        }
+        for i in 0..out_numel {
+            bloodtorch.core.store_scalar_f64(mut data, i * es, out_dtype, acc[i])?
+        }
+    } else {
+        let acc = Vec.filled<i64>(out_numel, 0i64)
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = e.read_i64_elem(t, elem)?
+            let oi = plan[i]
+            acc[oi] = wrap_add_i64(acc[oi], v)
+        }
+        for i in 0..out_numel {
+            bloodtorch.core.store_scalar_i64(mut data, i * es, out_dtype, acc[i])?
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && out_dtype.can_require_grad()
+    let out_shape_moved = out_shape
+    let out = e.tensor_from_bytes(move data, out_dtype, out_shape_moved, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        let op = bloodtorch.autograd.OpKind.Sum { dims: dims.clone(), keepdim: keepdim }
+        e.attach_node(move out, op, move inputs)
+    } else {
+        out
+    }
+}
+
+@overflow(wrap)
+priv fn wrap_add_i64(a: i64, b: i64) -> i64 { a + b }
+
+/// Sum along `dims` (negative indices allowed).
+pub fn Engine.sum_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<i64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if dims.len() == 0u64 {
+        let all: Vec<i64> = Vec.with_capacity<i64>(t.rank())
+        for k in 0..t.rank() { all.push(k.to_i64()) }
+        let norm = bloodtorch.core.normalize_dims(all, t.rank())?
+        return e.sum_norm_dims(t, norm, keepdim)?
+    }
+    let norm = bloodtorch.core.normalize_dims(dims, t.rank())?
+    e.sum_norm_dims(t, norm, keepdim)?
+}
+
+/// Sum all elements, returning a scalar tensor.
+pub fn Engine.sum(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let ndim = t.rank()
+    let dims: Vec<i64> = Vec.with_capacity<i64>(ndim)
+    for k in 0..ndim { dims.push(k.to_i64()) }
+    e.sum_dim(t, dims, false)?
+}
+
+/// Mean along normalized dimensions `dims`.
+pub fn Engine.mean_norm_dims(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<u64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !t.dtype.is_floating() && !t.dtype.is_complex() {
+        fail bloodtorch.core.BtError.UnsupportedDType
+    }
+    if dims.len() == 0u64 { return e.clone_tensor(t)? }
+    let out_dtype = t.dtype
+    let (out_shape, map_strides, _pos) = reduced_out_shape(t.shape.clone(), dims.clone(), keepdim)
+    let out_numel = bloodtorch.core.numel(out_shape.clone())
+    let in_numel = t.numel()
+    let plan = reduction_plan(t.shape.clone(), map_strides.clone())
+    let es = out_dtype.element_size()
+    let data = Vec.filled<u8>(out_numel * es, 0u8)
+    let count: f64 = if out_numel == 0u64 { 1.0 } else { (in_numel / out_numel).to_f64() }
+    if out_dtype.is_complex() {
+        let rr = Vec.filled<f64>(out_numel, 0.0)
+        let ri = Vec.filled<f64>(out_numel, 0.0)
+        for i in 0..in_numel {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let (ar, ai) = e.read_complex_elem(t, elem)?
+            let oi = plan[i]
+            rr[oi] = rr[oi] + ar
+            ri[oi] = ri[oi] + ai
+        }
+        for i in 0..out_numel {
+            bloodtorch.core.store_complex(mut data, i * es, es, rr[i] / count, ri[i] / count)
+        }
+    } else {
+        let acc = Vec.filled<f64>(out_numel, 0.0)
+        for i in 0..in_numel {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = e.read_f64_elem(t, elem)?
+            let oi = plan[i]
+            acc[oi] = acc[oi] + v
+        }
+        for i in 0..out_numel {
+            bloodtorch.core.store_scalar_f64(mut data, i * es, out_dtype, acc[i] / count)?
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && out_dtype.can_require_grad()
+    let out_shape_moved = out_shape
+    let out = e.tensor_from_bytes(move data, out_dtype, out_shape_moved, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        let op = bloodtorch.autograd.OpKind.Mean { dims: dims.clone(), keepdim: keepdim }
+        e.attach_node(move out, op, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Mean along `dims` (negative indices allowed).
+pub fn Engine.mean_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<i64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if dims.len() == 0u64 {
+        let all: Vec<i64> = Vec.with_capacity<i64>(t.rank())
+        for k in 0..t.rank() { all.push(k.to_i64()) }
+        let norm = bloodtorch.core.normalize_dims(all, t.rank())?
+        return e.mean_norm_dims(t, norm, keepdim)?
+    }
+    let norm = bloodtorch.core.normalize_dims(dims, t.rank())?
+    e.mean_norm_dims(t, norm, keepdim)?
+}
+
+/// Mean over all elements.
+pub fn Engine.mean(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let ndim = t.rank()
+    let dims: Vec<i64> = Vec.with_capacity<i64>(ndim)
+    for k in 0..ndim { dims.push(k.to_i64()) }
+    e.mean_dim(t, dims, false)?
+}
+
+/// Product over all elements.
+pub fn Engine.prod(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out_dtype = bloodtorch.core.reduction_dtype(t.dtype)?
+    let n = t.numel()
+    let es = out_dtype.element_size()
+    let data = Vec.filled<u8>(es, 0u8)
+    if out_dtype.is_floating() {
+        let acc: f64 = 1.0
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            acc = acc * e.read_f64_elem(t, elem)?
+        }
+        bloodtorch.core.store_scalar_f64(mut data, 0u64, out_dtype, acc)?
+    } else if out_dtype.is_complex() {
+        let ar: f64 = 1.0
+        let ai: f64 = 0.0
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let (br, bi) = e.read_complex_elem(t, elem)?
+            let nr = ar * br - ai * bi
+            let ni = ar * bi + ai * br
+            ar = nr
+            ai = ni
+        }
+        bloodtorch.core.store_complex(mut data, 0u64, es, ar, ai)
+    } else {
+        let acc: i64 = 1i64
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            acc = wrap_mul_i64(acc, e.read_i64_elem(t, elem)?)
+        }
+        bloodtorch.core.store_scalar_i64(mut data, 0u64, out_dtype, acc)?
+    }
+    let shape: Vec<i64> = []
+    e.tensor_from_bytes(move data, out_dtype, shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+@overflow(wrap)
+priv fn wrap_mul_i64(a: i64, b: i64) -> i64 { a * b }

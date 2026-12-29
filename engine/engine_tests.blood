@@ -1,0 +1,323 @@
+namespace bloodtorch.engine
+
+priv fn close(a: f64, b: f64, tol: f64) -> bool {
+    let d = if a > b { a - b } else { b - a }
+    d <= tol
+}
+
+priv fn vec_close(a: Vec<f64>, b: Vec<f64>, tol: f64) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if !close(a[i], b[i], tol) { return false }
+    }
+    true
+}
+
+test "tensor creation and reading" {
+    let e = Engine.new()
+    let t = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, false)?
+    assert t.shape.len() == 2u64
+    assert t.strides[0] == 2i64 && t.strides[1] == 1i64
+    assert t.numel() == 4u64
+    assert e.item(e.sum(t)?)? == 10.0
+    let z = e.zeros([2i64, 3i64], .F32, false)?
+    assert z.numel() == 6u64
+    let o = e.ones([2i64, 2i64], .F64, false)?
+    let ov = e.to_vec_f64(o)?
+    assert vec_close(ov, [1.0, 1.0, 1.0, 1.0], 0.0)
+    let eye = e.eye(3u64, 3u64, .F64, false)?
+    let ev = e.to_vec_f64(eye)?
+    assert vec_close(ev, [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], 0.0)
+    let ar = e.arange(0.0, 5.0, 1.0, .F64, false)?
+    assert vec_close(e.to_vec_f64(ar)?, [0.0, 1.0, 2.0, 3.0, 4.0], 0.0)
+    let ls = e.linspace(0.0, 1.0, 3u64, .F64, false)?
+    assert vec_close(e.to_vec_f64(ls)?, [0.0, 0.5, 1.0], 1e-12)
+}
+
+test "elementwise arithmetic and broadcasting" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, false)?
+    let b = e.tensor_f64([10.0, 20.0], [2i64], .F64, false)?
+    let c = e.add(a, b)?
+    assert vec_close(e.to_vec_f64(c)?, [11.0, 22.0, 13.0, 24.0], 0.0)
+    let d = e.mul(a, a)?
+    assert vec_close(e.to_vec_f64(d)?, [1.0, 4.0, 9.0, 16.0], 0.0)
+    let f = e.div(d, a)?
+    assert vec_close(e.to_vec_f64(f)?, [1.0, 2.0, 3.0, 4.0], 0.0)
+    let p = e.pow(a, a)?
+    assert vec_close(e.to_vec_f64(p)?, [1.0, 4.0, 27.0, 256.0], 0.0)
+}
+
+test "integer and bool semantics" {
+    let e = Engine.new()
+    let a = e.tensor_i64([5i64, -5i64, 7i64], [3i64], .I64, false)?
+    let b = e.tensor_i64([3i64, 3i64, -2i64], [3i64], .I64, false)?
+    assert vec_close(e.to_vec_f64(e.floor_divide(a, b)?)?, [1.0, -2.0, -4.0], 0.0)
+    assert vec_close(e.to_vec_f64(e.remainder(a, b)?)?, [2.0, 1.0, -1.0], 0.0)
+    let d = e.div(a, b)?
+    assert d.dtype == .F32
+    let ba = e.tensor_bool([true, true, false], [3i64], .Bool, false)?
+    let bb = e.tensor_bool([true, false, false], [3i64], .Bool, false)?
+    let add = e.add(ba, bb)?
+    assert vec_close(e.to_vec_f64(add)?, [1.0, 1.0, 0.0], 0.0)
+    let negb = try e.neg(ba)
+    assert negb.is_err()
+}
+
+test "comparisons and unary" {
+    let e = Engine.new()
+    let a = e.tensor_f64([-1.0, 0.0, 2.0], [3i64], .F64, false)?
+    let zero = e.full([], 0.0, .F64, false)?
+    let gt = e.gt(a, zero)?
+    assert gt.dtype == .Bool
+    assert vec_close(e.to_vec_f64(gt)?, [0.0, 0.0, 1.0], 0.0)
+    let ab = e.abs(a)?
+    assert vec_close(e.to_vec_f64(ab)?, [1.0, 0.0, 2.0], 0.0)
+    let rl = e.relu(a)?
+    assert vec_close(e.to_vec_f64(rl)?, [0.0, 0.0, 2.0], 0.0)
+    let sg = e.sigmoid(zero)?
+    assert close(e.item(sg)?, 0.5, 1e-12)
+    let ex = e.exp(zero)?
+    assert close(e.item(ex)?, 1.0, 1e-12)
+}
+
+test "sums means and dims" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [2i64, 3i64], .F64, false)?
+    assert e.item(e.sum(a)?)? == 21.0
+    let ms = e.sum_dim(a, [0i64], false)?
+    assert vec_close(e.to_vec_f64(ms)?, [5.0, 7.0, 9.0], 0.0)
+    let ms1 = e.sum_dim(a, [1i64], true)?
+    assert ms1.shape[0] == 2i64 && ms1.shape[1] == 1i64
+    assert vec_close(e.to_vec_f64(ms1)?, [6.0, 15.0], 0.0)
+    let m = e.mean(a)?
+    assert close(e.item(m)?, 3.5, 1e-12)
+    let m0 = e.mean_dim(a, [0i64], false)?
+    assert vec_close(e.to_vec_f64(m0)?, [2.5, 3.5, 4.5], 0.0)
+    let isum = e.tensor_i64([1i64, 2i64, 3i64], [3i64], .I32, false)?
+    let s = e.sum(isum)?
+    assert s.dtype == .I64 && e.item(s)? == 6.0
+    let mi = try e.mean(isum)
+    assert mi.is_err()
+}
+
+test "reshape transpose permute views" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [2i64, 3i64], .F64, false)?
+    let r = e.reshape(a, [3i64, 2i64])?
+    assert vec_close(e.to_vec_f64(r)?, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 0.0)
+    let tr = e.transpose(a, 0i64, 1i64)?
+    assert tr.shape[0] == 3i64 && tr.shape[1] == 2i64
+    assert !tr.is_contiguous()
+    assert vec_close(e.to_vec_f64(tr)?, [1.0, 4.0, 2.0, 5.0, 3.0, 6.0], 0.0)
+    let pm = e.permute(a, [1i64, 0i64])?
+    assert vec_close(e.to_vec_f64(pm)?, [1.0, 4.0, 2.0, 5.0, 3.0, 6.0], 0.0)
+    let un = e.unsqueeze(a, 0i64)?
+    assert un.shape.len() == 3u64 && un.shape[0] == 1i64
+    let sq = e.squeeze(un)?
+    assert sq.shape.len() == 2u64
+    let c = e.contiguous(tr)?
+    assert c.is_contiguous()
+    assert vec_close(e.to_vec_f64(c)?, [1.0, 4.0, 2.0, 5.0, 3.0, 6.0], 0.0)
+    let cl = e.clone_tensor(tr)?
+    assert cl.is_contiguous()
+    assert vec_close(e.to_vec_f64(cl)?, [1.0, 4.0, 2.0, 5.0, 3.0, 6.0], 0.0)
+}
+
+test "slice select cat" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [2i64, 3i64], .F64, false)?
+    let sl = e.slice(a, 1i64, 1i64, 3i64, 1i64)?
+    assert sl.shape[0] == 2i64 && sl.shape[1] == 2i64
+    assert vec_close(e.to_vec_f64(sl)?, [2.0, 3.0, 5.0, 6.0], 0.0)
+    let sel = e.select(a, 0i64, 1i64)?
+    assert vec_close(e.to_vec_f64(sel)?, [4.0, 5.0, 6.0], 0.0)
+    let b = e.tensor_f64([7.0, 8.0], [1i64, 2i64], .F64, false)?
+    let c = e.tensor_f64([9.0, 10.0, 11.0], [1i64, 3i64], .F64, false)?
+    let cc = e.cat([c, b], 1i64)?
+    assert cc.shape[0] == 1i64 && cc.shape[1] == 5i64
+    assert vec_close(e.to_vec_f64(cc)?, [9.0, 10.0, 11.0, 7.0, 8.0], 0.0)
+    let ex = e.expand(a, [2i64, 3i64])?
+    assert vec_close(e.to_vec_f64(ex)?, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 0.0)
+}
+
+test "matmul cases" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, false)?
+    let b = e.tensor_f64([5.0, 6.0, 7.0, 8.0], [2i64, 2i64], .F64, false)?
+    let c = e.matmul(a, b)?
+    assert vec_close(e.to_vec_f64(c)?, [19.0, 22.0, 43.0, 50.0], 0.0)
+    let v = e.tensor_f64([1.0, 2.0], [2i64], .F64, false)?
+    let d = e.matmul(v, v)?
+    assert d.shape.len() == 0u64 && e.item(d)? == 5.0
+    let mv = e.matmul(a, v)?
+    assert vec_close(e.to_vec_f64(mv)?, [5.0, 11.0], 0.0)
+    let b3 = e.tensor_f64([1.0, 0.0, 0.0, 1.0, 2.0, 0.0, 0.0, 2.0], [2i64, 2i64, 2i64], .F64, false)?
+    let bm = e.matmul(b3, b3)?
+    assert bm.shape[0] == 2i64
+    assert vec_close(e.to_vec_f64(bm)?, [1.0, 0.0, 0.0, 1.0, 4.0, 0.0, 0.0, 4.0], 0.0)
+}
+
+test "dtype conversion" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.7, -2.9, 3.0], [3i64], .F64, false)?
+    let i = e.cast(a, .I64)?
+    assert vec_close(e.to_vec_f64(i)?, [1.0, -2.0, 3.0], 0.0)
+    let f = e.cast(i, .F32)?
+    assert f.dtype == .F32
+    let b = e.cast(a, .Bool)?
+    assert vec_close(e.to_vec_f64(b)?, [1.0, 1.0, 1.0], 0.0)
+}
+
+test "autograd linear slice vertical example" {
+    let e = Engine.new()
+    let x = e.tensor_f64([1.0, 2.0, 3.0], [3i64], .F64, true)?
+    let y = e.mul(x, x)?
+    let z = e.sum(y)?
+    e.backward(z)?
+    let g = e.grad(x) ?? e.zeros([1i64], .F64, false)?
+    assert vec_close(e.to_vec_f64(g)?, [2.0, 4.0, 6.0], 1e-12)
+}
+
+test "autograd composite and elementwise gradients" {
+    let e = Engine.new()
+    let x = e.tensor_f64([0.5, 1.5, 2.5], [3i64], .F64, true)?
+    let y = e.sin(x)?
+    let z = e.sum(y)?
+    e.backward(z)?
+    let gx = e.grad(x) ?? e.zeros([1i64], .F64, false)?
+    let gv = e.to_vec_f64(gx)?
+    assert close(gv[0], 0.5f64.cos(), 1e-9)
+    assert close(gv[1], 1.5f64.cos(), 1e-9)
+    assert close(gv[2], 2.5f64.cos(), 1e-9)
+}
+
+test "autograd broadcast gradients" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0], [3i64], .F64, true)?
+    let b = e.tensor_f64([10.0, 20.0], [2i64, 1i64], .F64, true)?
+    let c = e.add(a, b)?
+    assert c.shape[0] == 2i64 && c.shape[1] == 3i64
+    let s = e.sum(c)?
+    e.backward(s)?
+    let ga = e.to_vec_f64(e.grad(a) ?? e.zeros([1i64], .F64, false)?)?
+    assert vec_close(ga, [2.0, 2.0, 2.0], 1e-12)
+    let gb = e.to_vec_f64(e.grad(b) ?? e.zeros([1i64], .F64, false)?)?
+    assert vec_close(gb, [3.0, 3.0], 1e-12)
+}
+
+test "autograd matmul gradient" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, true)?
+    let b = e.tensor_f64([5.0, 6.0, 7.0, 8.0], [2i64, 2i64], .F64, true)?
+    let c = e.matmul(a, b)?
+    let s = e.sum(c)?
+    e.backward(s)?
+    let ga = e.to_vec_f64(e.grad(a) ?? e.zeros([1i64], .F64, false)?)?
+    let gb = e.to_vec_f64(e.grad(b) ?? e.zeros([1i64], .F64, false)?)?
+    assert vec_close(ga, [11.0, 15.0, 11.0, 15.0], 1e-12)
+    assert vec_close(gb, [4.0, 4.0, 6.0, 6.0], 1e-12)
+}
+
+test "autograd mean pow div neg and relu" {
+    let e = Engine.new()
+    let x = e.tensor_f64([-1.0, 2.0, 4.0], [3i64], .F64, true)?
+    let y = e.div(e.pow(x, e.tensor_f64([2.0, 2.0, 2.0], [3i64], .F64, false)?)?, e.tensor_f64([2.0, 4.0, 8.0], [3i64], .F64, false)?)?
+    let z = e.mean(y)?
+    e.backward(z)?
+    let g = e.to_vec_f64(e.grad(x) ?? e.zeros([1i64], .F64, false)?)?
+    // y = x^2 / c with c = 2,4,8 -> dy/dx = 2x/c; mean divides by 3
+    assert close(g[0], 2.0 * -1.0 / 2.0 / 3.0, 1e-12)
+    assert close(g[1], 2.0 * 2.0 / 4.0 / 3.0, 1e-12)
+    assert close(g[2], 2.0 * 4.0 / 8.0 / 3.0, 1e-12)
+}
+
+test "autograd reshape transpose expand" {
+    let e = Engine.new()
+    let x = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, true)?
+    let y = e.transpose(x, 0i64, 1i64)?
+    let z = e.reshape(y, [4i64])?
+    let w = e.sum(z)?
+    e.backward(w)?
+    let g = e.to_vec_f64(e.grad(x) ?? e.zeros([1i64], .F64, false)?)?
+    assert vec_close(g, [1.0, 1.0, 1.0, 1.0], 1e-12)
+    let e2 = Engine.new()
+    let v = e2.tensor_f64([1.0, 2.0, 3.0], [3i64], .F64, true)?
+    let ex = e2.expand(v, [2i64, 3i64])?
+    let s = e2.sum(ex)?
+    e2.backward(s)?
+    let gv = e2.to_vec_f64(e2.grad(v) ?? e2.zeros([1i64], .F64, false)?)?
+    assert vec_close(gv, [2.0, 2.0, 2.0], 1e-12)
+}
+
+test "autograd slice select cat backward" {
+    let e = Engine.new()
+    let x = e.tensor_f64([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [2i64, 3i64], .F64, true)?
+    let s = e.select(x, 1i64, 1i64)?
+    let z = e.sum(s)?
+    e.backward(z)?
+    let g = e.to_vec_f64(e.grad(x) ?? e.zeros([1i64], .F64, false)?)?
+    assert vec_close(g, [0.0, 1.0, 0.0, 0.0, 1.0, 0.0], 1e-12)
+    let e2 = Engine.new()
+    let a = e2.tensor_f64([1.0, 2.0], [2i64], .F64, true)?
+    let b = e2.tensor_f64([3.0, 4.0], [2i64], .F64, true)?
+    let c = e2.cat([a.clone(), b.clone()], 0i64)?
+    let z2 = e2.sum(c)?
+    e2.backward(z2)?
+    assert vec_close(e2.to_vec_f64(e2.grad(a) ?? e2.zeros([1i64], .F64, false)?)?, [1.0, 1.0], 1e-12)
+    assert vec_close(e2.to_vec_f64(e2.grad(b) ?? e2.zeros([1i64], .F64, false)?)?, [1.0, 1.0], 1e-12)
+}
+
+test "gradient accumulation and multiple backward calls" {
+    let e = Engine.new()
+    let x = e.tensor_f64([2.0, 3.0], [2i64], .F64, true)?
+    let y = e.sum(e.mul(x, x)?)?
+    e.backward(y)?
+    e.backward(y)?
+    let g = e.to_vec_f64(e.grad(x) ?? e.zeros([1i64], .F64, false)?)?
+    assert vec_close(g, [8.0, 12.0], 1e-12)
+    e.zero_grad()
+    assert e.grad(x) is .None
+}
+
+test "no grad mode and detach" {
+    let e = Engine.new()
+    let x = e.tensor_f64([1.0, 2.0], [2i64], .F64, true)?
+    let prev = e.set_grad_enabled(false)
+    let y = e.mul(x, x)?
+    assert !y.requires_grad && y.is_leaf()
+    e.set_grad_enabled(prev)
+    let d = e.detach(x)
+    assert !d.requires_grad
+    let y2 = e.mul(x, x)?
+    assert y2.requires_grad && !y2.is_leaf()
+}
+
+test "finite difference gradient check" {
+    let e = Engine.new()
+    let x = e.tensor_f64([0.7, -1.2, 2.3], [3i64], .F64, true)?
+    let y = e.add(e.exp(e.mul(x, x)?)?, e.log(e.add(e.abs(x)?, e.tensor_f64([1.0, 1.0, 1.0], [3i64], .F64, false)?)?)?)?
+    let z = e.sum(y)?
+    e.backward(z)?
+    let analytic = e.to_vec_f64(e.grad(x) ?? e.zeros([1i64], .F64, false)?)?
+    let eps: f64 = 1e-6
+    for i in 0..3u64 {
+        let xp = e.clone_tensor(x)?
+        let xm = e.clone_tensor(x)?
+        let base = xp.storage_offset
+        let _ = base
+        // build numerical perturbation via new tensors
+        let vals = e.to_vec_f64(x)?
+        let vals_p = vals.clone()
+        let vals_m = vals.clone()
+        vals_p[i] = vals_p[i] + eps
+        vals_m[i] = vals_m[i] - eps
+        let tp = e.tensor_f64(vals_p, [3i64], .F64, false)?
+        let tm = e.tensor_f64(vals_m, [3i64], .F64, false)?
+        let fp = e.item(e.sum(e.add(e.exp(e.mul(tp, tp)?)?, e.log(e.add(e.abs(tp)?, e.tensor_f64([1.0, 1.0, 1.0], [3i64], .F64, false)?)?)?)?)?)?
+        let fm = e.item(e.sum(e.add(e.exp(e.mul(tm, tm)?)?, e.log(e.add(e.abs(tm)?, e.tensor_f64([1.0, 1.0, 1.0], [3i64], .F64, false)?)?)?)?)?)?
+        let num = (fp - fm) / (2.0 * eps)
+        assert close(analytic[i], num, 1e-5)
+        let _ = (xp, xm)
+    }
+}

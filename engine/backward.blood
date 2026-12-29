@@ -1,0 +1,633 @@
+/// Reverse-mode automatic differentiation: topological traversal and per-op VJPs.
+namespace bloodtorch.engine
+
+priv fn scalar_tensor(
+    mut e: Engine,
+    v: f64,
+    dtype: bloodtorch.core.DType,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let sh: Vec<i64> = Vec.new()
+    e.full(sh, v, dtype, false)?
+}
+
+priv fn zeros_like_contig(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.zeros(t.shape.clone(), t.dtype, false)?
+}
+
+/// Reduce gradient `g` back to `target_shape` by summing broadcast dimensions.
+pub fn Engine.sum_to(
+    mut e: Engine,
+    g: bloodtorch.tensor.Tensor,
+    target_shape: Vec<i64>,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if bloodtorch.core.shapes_equal(g.shape.clone(), target_shape.clone()) {
+        return g.clone()
+    }
+    if target_shape.len() > g.rank() {
+        fail bloodtorch.core.BtError.ShapeMismatch
+    }
+    let bs = bloodtorch.core.broadcast_shapes(g.shape.clone(), target_shape.clone())?
+    if !bloodtorch.core.shapes_equal(bs, g.shape.clone()) {
+        fail bloodtorch.core.BtError.ShapeMismatch
+    }
+    let offset = g.rank() - target_shape.len()
+    let dims: Vec<i64> = Vec.new()
+    for k in 0..g.rank() {
+        let target_d = if k < offset { 1i64 } else { target_shape[k - offset] }
+        if target_d == 1i64 && g.shape[k] != 1i64 {
+            dims.push(k.to_i64())
+        }
+    }
+    let reduced = if dims.len() > 0u64 {
+        e.sum_dim(g, dims, true)?
+    } else {
+        g.clone()
+    }
+    let _ = reduced.rank()
+    e.reshape(reduced, target_shape)?
+}
+
+priv fn copy_linear(
+    mut e: Engine,
+    src: bloodtorch.tensor.Tensor,
+    src_lin: u64,
+    dst: bloodtorch.tensor.Tensor,
+    dst_lin: u64,
+) -> () fails { bloodtorch.core.BtError } {
+    let selem = src.storage_offset + bloodtorch.core.storage_index(src.shape, src.strides, src_lin)
+    if src.dtype.is_complex() {
+        let (re, im) = e.read_complex_elem(src, selem)?
+        e.write_complex(dst, dst_lin, re, im)?
+    } else if src.dtype.is_floating() {
+        let v = e.read_f64_elem(src, selem)?
+        e.write_f64(dst, dst_lin, v)?
+    } else if src.dtype == .Bool {
+        let b = e.read_bool_elem(src, selem)?
+        e.write_i64(dst, dst_lin, if b { 1i64 } else { 0i64 })?
+    } else {
+        let v = e.read_i64_elem(src, selem)?
+        e.write_i64(dst, dst_lin, v)?
+    }
+}
+
+/// Build a dense gradient for `select(a, dim, index)` by scattering `g`.
+priv fn select_backward(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    g: bloodtorch.tensor.Tensor,
+    dim: u64,
+    index: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out = zeros_like_contig(mut e, a)?
+    let cont = bloodtorch.core.contiguous_strides(a.shape.clone())
+    let gn = g.numel()
+    let gr = g.rank()
+    for i in 0..gn {
+        let rem = i
+        let alin: u64 = index.to_u64() * cont[dim].to_u64()
+        let k = gr
+        let mut_alin = alin
+        while k > 0u64 {
+            k -= 1u64
+            let d = g.shape[k].to_u64()
+            if d == 0u64 { continue }
+            let coord = rem % d
+            rem /= d
+            let ad = if k >= dim { k + 1u64 } else { k }
+            mut_alin += coord * cont[ad].to_u64()
+        }
+        copy_linear(mut e, g, i, out, mut_alin)?
+    }
+    out
+}
+
+/// Build a dense gradient for `slice(a, dim, start, end, step)` by scattering `g`.
+priv fn slice_backward(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    g: bloodtorch.tensor.Tensor,
+    dim: u64,
+    start: u64,
+    step: u64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out = zeros_like_contig(mut e, a)?
+    let cont = bloodtorch.core.contiguous_strides(a.shape.clone())
+    let gn = g.numel()
+    let rank = g.rank()
+    for i in 0..gn {
+        let rem = i
+        let alin: u64 = 0u64
+        let k = rank
+        let acc = alin
+        while k > 0u64 {
+            k -= 1u64
+            let d = g.shape[k].to_u64()
+            if d == 0u64 { continue }
+            let coord = rem % d
+            rem /= d
+            let ac = if k == dim { start + coord * step } else { coord }
+            acc += ac * cont[k].to_u64()
+        }
+        copy_linear(mut e, g, i, out, acc)?
+    }
+    out
+}
+
+/// Compute gradients for the inputs of one graph node given its incoming gradient `g`.
+priv fn backward_node(
+    mut e: Engine,
+    node: bloodtorch.autograd.GraphNode,
+    g: bloodtorch.tensor.Tensor,
+) -> Vec<bloodtorch.tensor.Tensor> fails { bloodtorch.core.BtError } {
+    match node.op {
+        .Add => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ga = e.sum_to(g, a.shape.clone())?
+            let gb = e.sum_to(g, b.shape.clone())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Sub => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ga = e.sum_to(g, a.shape.clone())?
+            let ng = e.neg(g)?
+            let gb = e.sum_to(ng, b.shape.clone())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Mul => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ga = if a.requires_grad {
+                let p = e.mul(g, b)?
+                e.sum_to(p, a.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let p = e.mul(g, a)?
+                e.sum_to(p, b.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Div => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ga = if a.requires_grad {
+                let p = e.div(g, b)?
+                e.sum_to(p, a.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let bb = e.mul(b, b)?
+                let denom = e.div(g, bb)?
+                let neg_a = e.neg(a)?
+                let p = e.mul(denom, neg_a)?
+                e.sum_to(p, b.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Pow => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let one = scalar_tensor(mut e, 1.0, a.dtype)?
+            let ga = if a.requires_grad {
+                let bm1 = e.sub(b, one)?
+                let p = e.pow(a, bm1)?
+                let bp = e.mul(b, p)?
+                let gp = e.mul(g, bp)?
+                e.sum_to(gp, a.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let outv = e.pow(a, b)?
+                let la = e.log(a)?
+                let p = e.mul(outv, la)?
+                let gp = e.mul(g, p)?
+                e.sum_to(gp, b.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Neg => {
+            let ga = e.neg(g)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Abs => {
+            let a = node.inputs[0]
+            let zero = scalar_tensor(mut e, 0.0, a.dtype)?
+            let pos = e.gt(a, zero)?
+            let negm = e.lt(a, zero)?
+            let posf = e.cast(pos, a.dtype)?
+            let negf = e.cast(negm, a.dtype)?
+            let sign = e.sub(posf, negf)?
+            let ga = e.mul(g, sign)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Exp => {
+            let a = node.inputs[0]
+            let ex = e.exp(a)?
+            let ga = e.mul(g, ex)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Log => {
+            let a = node.inputs[0]
+            let ga = e.div(g, a)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Sqrt => {
+            let a = node.inputs[0]
+            let r = e.sqrt(a)?
+            let two = scalar_tensor(mut e, 2.0, a.dtype)?
+            let den = e.mul(two, r)?
+            let ga = e.div(g, den)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Sin => {
+            let a = node.inputs[0]
+            let c = e.cos(a)?
+            let ga = e.mul(g, c)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Cos => {
+            let a = node.inputs[0]
+            let s = e.sin(a)?
+            let ns = e.neg(s)?
+            let ga = e.mul(g, ns)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Tanh => {
+            let a = node.inputs[0]
+            let th = e.tanh(a)?
+            let tt = e.mul(th, th)?
+            let one = scalar_tensor(mut e, 1.0, a.dtype)?
+            let factor = e.sub(one, tt)?
+            let ga = e.mul(g, factor)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Relu => {
+            let a = node.inputs[0]
+            let zero = scalar_tensor(mut e, 0.0, a.dtype)?
+            let mask = e.gt(a, zero)?
+            let maskf = e.cast(mask, a.dtype)?
+            let ga = e.mul(g, maskf)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Sigmoid => {
+            let a = node.inputs[0]
+            let sig = e.sigmoid(a)?
+            let one = scalar_tensor(mut e, 1.0, a.dtype)?
+            let factor = e.sub(one, sig)?
+            let sp = e.mul(sig, factor)?
+            let ga = e.mul(g, sp)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Sum { dims, keepdim } => {
+            let a = node.inputs[0]
+            let _ = keepdim
+            let keep_shape = a.shape.clone()
+            for d in dims { keep_shape[d] = 1i64 }
+            let gk = e.reshape(g, keep_shape)?
+            let ga = e.broadcast_to_copy(gk, a.shape.clone())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Mean { dims, keepdim } => {
+            let a = node.inputs[0]
+            let _ = keepdim
+            let keep_shape = a.shape.clone()
+            for d in dims { keep_shape[d] = 1i64 }
+            let gk = e.reshape(g, keep_shape)?
+            let ex = e.broadcast_to_copy(gk, a.shape.clone())?
+            let outn = g.numel()
+            let count: f64 = if outn == 0u64 { 1.0 } else { (a.numel() / outn).to_f64() }
+            let div = scalar_tensor(mut e, count, a.dtype)?
+            let ga = e.div(ex, div)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Matmul => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ra = a.rank()
+            let rb = b.rank()
+            let a_vec = ra == 1u64
+            let b_vec = rb == 1u64
+            let a_mat = if a_vec { e.unsqueeze(a, 0)? } else { a.clone() }
+            let b_mat = if b_vec { e.unsqueeze(b, 1)? } else { b.clone() }
+            let a_m = if a_vec { 1i64 } else { a.shape[ra - 2u64] }
+            let b_n = if b_vec { 1i64 } else { b.shape[rb - 1u64] }
+            let a_batch: Vec<i64> = if a_vec { Vec.new() } else { a.shape[0..(ra - 2u64)].to_vec() }
+            let b_batch: Vec<i64> = if b_vec { Vec.new() } else { b.shape[0..(rb - 2u64)].to_vec() }
+            let batch_shape = bloodtorch.core.broadcast_shapes(a_batch, b_batch)?
+            let full_out: Vec<i64> = Vec.new()
+            for d in batch_shape { full_out.push(d) }
+            full_out.push(a_m)
+            full_out.push(b_n)
+            let g_mat = e.reshape(g, full_out)?
+            let ga = if a.requires_grad {
+                let b_rank = b_mat.rank().to_i64()
+                let bt = e.transpose(b_mat, b_rank - 2i64, b_rank - 1i64)?
+                let ga_full = e.matmul(g_mat, bt)?
+                let ga_red = e.sum_to(ga_full, a_mat.shape.clone())?
+                if a_vec { e.squeeze_dim(ga_red, 0i64)? } else { ga_red }
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let a_rank = a_mat.rank().to_i64()
+                let at = e.transpose(a_mat, a_rank - 2i64, a_rank - 1i64)?
+                let gb_full = e.matmul(at, g_mat)?
+                let gb_red = e.sum_to(gb_full, b_mat.shape.clone())?
+                if b_vec { e.squeeze_dim(gb_red, 1i64)? } else { gb_red }
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Reshape => {
+            let a = node.inputs[0]
+            let ga = e.reshape(g, a.shape.clone())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Transpose { dim0, dim1 } => {
+            let ga = e.transpose(g, dim0.to_i64(), dim1.to_i64())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Permute { dims } => {
+            let r = dims.len()
+            let inv_p: Vec<i64> = Vec.filled<i64>(r, 0i64)
+            for k in 0..r { inv_p[dims[k]] = k.to_i64() }
+            let ga = e.permute(g, inv_p)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Expand { input_shape } => {
+            let ga = e.sum_to(g, input_shape)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Clone => {
+            let ga = e.clone_tensor(g)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Contiguous => {
+            let ga = e.clone_tensor(g)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Unsqueeze { .. } => {
+            let a = node.inputs[0]
+            let ga = e.reshape(g, a.shape.clone())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Squeeze { .. } => {
+            let a = node.inputs[0]
+            let ga = e.reshape(g, a.shape.clone())?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Select { dim, index } => {
+            let a = node.inputs[0]
+            let ga = select_backward(mut e, a, g, dim, index)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Slice { dim, start, step, .. } => {
+            let a = node.inputs[0]
+            let ga = slice_backward(mut e, a, g, dim, start, step)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Cat { dim, sizes } => {
+            let grads: Vec<bloodtorch.tensor.Tensor> = Vec.with_capacity<bloodtorch.tensor.Tensor>(sizes.len())
+            let off: i64 = 0i64
+            for k in 0..sizes.len() {
+                let sz = sizes[k].to_i64()
+                let sl = e.slice(g, dim.to_i64(), off, off + sz, 1i64)?
+                grads.push(sl)
+                off += sz
+            }
+            grads
+        }
+        .Cast { .. } => {
+            let a = node.inputs[0]
+            let ga = if a.requires_grad {
+                e.cast(g, a.dtype)?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Maximum => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let half = scalar_tensor(mut e, 0.5, g.dtype)?
+            let ga = if a.requires_grad {
+                let gt = e.gt(a, b)?
+                let eq = e.eq(a, b)?
+                let gtf = e.cast(gt, g.dtype)?
+                let eqf = e.cast(eq, g.dtype)?
+                let heq = e.mul(eqf, half)?
+                let mask = e.add(gtf, heq)?
+                let p = e.mul(g, mask)?
+                e.sum_to(p, a.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let lt = e.lt(a, b)?
+                let eq = e.eq(a, b)?
+                let ltf = e.cast(lt, g.dtype)?
+                let eqf = e.cast(eq, g.dtype)?
+                let heq = e.mul(eqf, half)?
+                let mask = e.add(ltf, heq)?
+                let p = e.mul(g, mask)?
+                e.sum_to(p, b.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Minimum => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let half = scalar_tensor(mut e, 0.5, g.dtype)?
+            let ga = if a.requires_grad {
+                let lt = e.lt(a, b)?
+                let eq = e.eq(a, b)?
+                let ltf = e.cast(lt, g.dtype)?
+                let eqf = e.cast(eq, g.dtype)?
+                let heq = e.mul(eqf, half)?
+                let mask = e.add(ltf, heq)?
+                let p = e.mul(g, mask)?
+                e.sum_to(p, a.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let gt = e.gt(a, b)?
+                let eq = e.eq(a, b)?
+                let gtf = e.cast(gt, g.dtype)?
+                let eqf = e.cast(eq, g.dtype)?
+                let heq = e.mul(eqf, half)?
+                let mask = e.add(gtf, heq)?
+                let p = e.mul(g, mask)?
+                e.sum_to(p, b.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .FloorDivide => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ga = if a.requires_grad { zeros_like_contig(mut e, a)? } else { zeros_like_contig(mut e, a)? }
+            let gb = if b.requires_grad { zeros_like_contig(mut e, b)? } else { zeros_like_contig(mut e, b)? }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+        .Remainder => {
+            let a = node.inputs[0]
+            let b = node.inputs[1]
+            let ga = if a.requires_grad {
+                e.sum_to(g, a.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, a)?
+            }
+            let gb = if b.requires_grad {
+                let fd = e.floor_divide(a, b)?
+                let nfd = e.neg(fd)?
+                let p = e.mul(g, nfd)?
+                e.sum_to(p, b.shape.clone())?
+            } else {
+                zeros_like_contig(mut e, b)?
+            }
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga, gb]
+            out
+        }
+    }
+}
+
+/// Accumulate gradient `g` for leaf tensor id `id`.
+pub fn Engine.accumulate_grad(
+    mut e: Engine,
+    id: u64,
+    move g: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    let existing = e.grads.get_cloned(id)
+    match existing {
+        .Some(prev) => {
+            let sum = e.add(prev, g)?
+            e.grads.insert(id, move sum)
+        }
+        .None => e.grads.insert(id, move g)
+    }
+}
+
+/// Run reverse-mode autodiff from `output`, accumulating leaf gradients into the engine.
+pub fn Engine.backward(
+    mut e: Engine,
+    output: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    if !output.requires_grad { fail bloodtorch.core.BtError.NotDifferentiable }
+    let seed = e.ones_like(output, false)?
+    if output.grad_fn == bloodtorch.core.NO_GRAD_FN {
+        e.accumulate_grad(output.id, move seed)?
+        return
+    }
+    let n_nodes = e.nodes.len()
+    let visited = Vec.filled<bool>(n_nodes, false)
+    let stack: Vec<(u64, bool)> = Vec.new()
+    stack.push((output.grad_fn, false))
+    let order: Vec<u64> = Vec.new()
+    while !stack.is_empty() {
+        let item = stack.pop() catch { NotFound { .. } => (0u64, true) }
+        let nid = item.0
+        let expanded = item.1
+        if nid >= n_nodes { continue }
+        if expanded {
+            order.push(nid)
+            continue
+        }
+        if visited[nid] { continue }
+        visited[nid] = true
+        stack.push((nid, true))
+        let inputs = e.nodes[nid].inputs.clone()
+        for inp in inputs {
+            if inp.grad_fn != bloodtorch.core.NO_GRAD_FN && inp.grad_fn < n_nodes {
+                if !visited[inp.grad_fn] {
+                    stack.push((inp.grad_fn, false))
+                }
+            }
+        }
+    }
+    let pending: Map<u64, bloodtorch.tensor.Tensor> = Map.new()
+    pending.insert(output.id, move seed)
+    let olen = order.len()
+    let idx = olen
+    while idx > 0u64 {
+        idx -= 1u64
+        let nid = order[idx]
+        let node = e.nodes[nid].clone()
+        let g_opt = pending.get_cloned(node.output_id)
+        if g_opt.is_none() { continue }
+        let g = g_opt ?? e.zeros_like(output, false)?
+        let _ = pending.remove(node.output_id)
+        let old = e.grad_enabled
+        e.grad_enabled = false
+        let r = try backward_node(mut e, node, g)
+        e.grad_enabled = old
+        let input_grads = r?
+        for k in 0..node.inputs.len() {
+            let inp = node.inputs[k]
+            if !inp.requires_grad { continue }
+            let gval = input_grads[k].clone()
+            if inp.grad_fn == bloodtorch.core.NO_GRAD_FN {
+                e.accumulate_grad(inp.id, move gval)?
+            } else {
+                let existing = pending.get_cloned(inp.id)
+                match existing {
+                    .Some(prev) => {
+                        let sum = e.add(prev, gval)?
+                        pending.insert(inp.id, move sum)
+                    }
+                    .None => pending.insert(inp.id, move gval)
+                }
+            }
+        }
+    }
+}

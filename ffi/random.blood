@@ -1,0 +1,101 @@
+/// C ABI exports for random number generation.
+namespace bloodtorch.ffi
+
+@export("bt_manual_seed")
+pub fn bt_manual_seed(handle: u64, seed: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, bool>(handle, |mut e| {
+        e.manual_seed(seed)
+        true
+    })
+    match res {
+        .Some(_) => 0i32
+        .None => -30i32
+    }
+}
+
+@export("bt_rand")
+pub fn bt_rand(handle: u64, shape: [i64], dtype_code: i32, requires_grad: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.rand(shape.to_vec(), dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_randn")
+pub fn bt_randn(handle: u64, shape: [i64], dtype_code: i32, requires_grad: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.randn(shape.to_vec(), dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_normal")
+pub fn bt_normal(handle: u64, mean: f64, std_dev: f64, shape: [i64], dtype_code: i32, requires_grad: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.normal(mean, std_dev, shape.to_vec(), dt, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_randint")
+pub fn bt_randint(handle: u64, low: i64, high: i64, shape: [i64], dtype_code: i32, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.randint(low, high, shape.to_vec(), dt)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_bernoulli")
+pub fn bt_bernoulli(handle: u64, p: f64, shape: [i64], dtype_code: i32, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let dt = dtype_from_code(dtype_code)?
+            e.bernoulli(p, shape.to_vec(), dt)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_randperm")
+pub fn bt_randperm(handle: u64, n: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            e.randperm(n)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_rand_like")
+pub fn bt_rand_like(handle: u64, a: u64, requires_grad: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.rand_like(ta, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_randn_like")
+pub fn bt_randn_like(handle: u64, a: u64, requires_grad: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.randn_like(ta, requires_grad)?
+        }
+    })
+    result_status(res, mut out)
+}

@@ -1,0 +1,173 @@
+/// Matrix multiplication (1-D dot, 2-D mm, batched matmul with broadcasting).
+namespace bloodtorch.engine
+
+/// Matrix product with PyTorch `matmul` semantics (1-D operands are promoted to matrices).
+pub fn Engine.matmul(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.device != b.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    let ra = a.rank()
+    let rb = b.rank()
+    if ra == 0u64 || rb == 0u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let a_vec = ra == 1u64
+    let b_vec = rb == 1u64
+    let out_dtype = bloodtorch.core.promote_types(a.dtype, b.dtype)?
+    if !out_dtype.is_floating() && !out_dtype.is_complex() && !out_dtype.is_integer() {
+        if out_dtype != .Bool { fail bloodtorch.core.BtError.UnsupportedDType }
+    }
+
+    let a_m_rank: u64 = if a_vec { 1u64 } else { ra - 2u64 }
+    let a_m = if a_vec { 1i64 } else { a.shape[ra - 2u64] }
+    let a_k = if a_vec { a.shape[0] } else { a.shape[ra - 1u64] }
+    let a_stride_m: i64 = if a_vec { 0i64 } else { a.strides[ra - 2u64] }
+    let a_stride_k: i64 = if a_vec { a.strides[0] } else { a.strides[ra - 1u64] }
+    let b_n_rank: u64 = if b_vec { 1u64 } else { rb - 2u64 }
+    let b_k = if b_vec { b.shape[0] } else { b.shape[rb - 2u64] }
+    let b_n = if b_vec { 1i64 } else { b.shape[rb - 1u64] }
+    let b_stride_k: i64 = if b_vec { b.strides[0] } else { b.strides[rb - 2u64] }
+    let b_stride_n: i64 = if b_vec { 0i64 } else { b.strides[rb - 1u64] }
+    if a_k != b_k { fail bloodtorch.core.BtError.ShapeMismatch }
+
+    let a_batch_shape: Vec<i64> = if a_vec { Vec.new() } else { a.shape[0..(ra - 2u64)].to_vec() }
+    let b_batch_shape: Vec<i64> = if b_vec { Vec.new() } else { b.shape[0..(rb - 2u64)].to_vec() }
+    let a_batch_strides: Vec<i64> = if a_vec { Vec.new() } else { a.strides[0..(ra - 2u64)].to_vec() }
+    let b_batch_strides: Vec<i64> = if b_vec { Vec.new() } else { b.strides[0..(rb - 2u64)].to_vec() }
+    let batch_shape = bloodtorch.core.broadcast_shapes(a_batch_shape.clone(), b_batch_shape.clone())?
+    let a_bs = bloodtorch.core.broadcast_strides(a_batch_shape, a_batch_strides, batch_shape.clone())?
+    let b_bs = bloodtorch.core.broadcast_strides(b_batch_shape, b_batch_strides, batch_shape.clone())?
+
+    let out_full_shape: Vec<i64> = Vec.new()
+    for d in batch_shape { out_full_shape.push(d) }
+    out_full_shape.push(a_m)
+    out_full_shape.push(b_n)
+    let batch_numel = bloodtorch.core.numel(batch_shape.clone())
+    let m_u = a_m.to_u64()
+    let n_u = b_n.to_u64()
+    let k_u = a_k.to_u64()
+    let out_numel = batch_numel * m_u * n_u
+    let es = out_dtype.element_size()
+    let data = Vec.filled<u8>(out_numel * es, 0u8)
+
+    if out_dtype.is_complex() {
+        let es_out = out_dtype.element_size()
+        for bi in 0..batch_numel {
+            let a_b = a.storage_offset + bloodtorch.core.storage_index(batch_shape, a_bs, bi)
+            let b_b = b.storage_offset + bloodtorch.core.storage_index(batch_shape, b_bs, bi)
+            for i in 0..m_u {
+                for j in 0..n_u {
+                    let rr: f64 = 0.0
+                    let ri: f64 = 0.0
+                    for l in 0..k_u {
+                        let ae = a_b + i.to_i64() * a_stride_m + l.to_i64() * a_stride_k
+                        let be = b_b + l.to_i64() * b_stride_k + j.to_i64() * b_stride_n
+                        let (ar, ai) = e.read_complex_elem(a, ae)?
+                        let (br, biv) = e.read_complex_elem(b, be)?
+                        rr = rr + (ar * br - ai * biv)
+                        ri = ri + (ar * biv + ai * br)
+                    }
+                    let oi = (bi * m_u + i) * n_u + j
+                    bloodtorch.core.store_complex(mut data, oi * es_out, es_out, rr, ri)
+                }
+            }
+        }
+    } else if out_dtype.is_floating() {
+        for bi in 0..batch_numel {
+            let a_b = a.storage_offset + bloodtorch.core.storage_index(batch_shape, a_bs, bi)
+            let b_b = b.storage_offset + bloodtorch.core.storage_index(batch_shape, b_bs, bi)
+            for i in 0..m_u {
+                for j in 0..n_u {
+                    let acc: f64 = 0.0
+                    for l in 0..k_u {
+                        let ae = a_b + i.to_i64() * a_stride_m + l.to_i64() * a_stride_k
+                        let be = b_b + l.to_i64() * b_stride_k + j.to_i64() * b_stride_n
+                        acc = acc + e.read_f64_elem(a, ae)? * e.read_f64_elem(b, be)?
+                    }
+                    let oi = (bi * m_u + i) * n_u + j
+                    bloodtorch.core.store_scalar_f64(mut data, oi * es, out_dtype, acc)?
+                }
+            }
+        }
+    } else if out_dtype == .Bool {
+        for bi in 0..batch_numel {
+            let a_b = a.storage_offset + bloodtorch.core.storage_index(batch_shape, a_bs, bi)
+            let b_b = b.storage_offset + bloodtorch.core.storage_index(batch_shape, b_bs, bi)
+            for i in 0..m_u {
+                for j in 0..n_u {
+                    let acc: bool = false
+                    for l in 0..k_u {
+                        let ae = a_b + i.to_i64() * a_stride_m + l.to_i64() * a_stride_k
+                        let be = b_b + l.to_i64() * b_stride_k + j.to_i64() * b_stride_n
+                        acc = acc || (e.read_bool_elem(a, ae)? && e.read_bool_elem(b, be)?)
+                    }
+                    let oi = (bi * m_u + i) * n_u + j
+                    bloodtorch.core.store_scalar_bool(mut data, oi * es, out_dtype, acc)?
+                }
+            }
+        }
+    } else {
+        for bi in 0..batch_numel {
+            let a_b = a.storage_offset + bloodtorch.core.storage_index(batch_shape, a_bs, bi)
+            let b_b = b.storage_offset + bloodtorch.core.storage_index(batch_shape, b_bs, bi)
+            for i in 0..m_u {
+                for j in 0..n_u {
+                    let acc: i64 = 0i64
+                    for l in 0..k_u {
+                        let ae = a_b + i.to_i64() * a_stride_m + l.to_i64() * a_stride_k
+                        let be = b_b + l.to_i64() * b_stride_k + j.to_i64() * b_stride_n
+                        acc = wrap_add_mul_i64(acc, e.read_i64_elem(a, ae)?, e.read_i64_elem(b, be)?)
+                    }
+                    let oi = (bi * m_u + i) * n_u + j
+                    bloodtorch.core.store_scalar_i64(mut data, oi * es, out_dtype, acc)?
+                }
+            }
+        }
+    }
+
+    let out_shape: Vec<i64> = Vec.new()
+    for d in batch_shape { out_shape.push(d) }
+    if !a_vec { out_shape.push(a_m) }
+    if !b_vec { out_shape.push(b_n) }
+    let track = e.grad_enabled && (a.requires_grad || b.requires_grad) && out_dtype.can_require_grad()
+    let out = e.tensor_from_bytes(move data, out_dtype, out_shape, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [a.clone(), b.clone()]
+        e.attach_node(move out, .Matmul, move inputs)
+    } else {
+        out
+    }
+}
+
+@overflow(wrap)
+priv fn wrap_add_mul_i64(acc: i64, x: i64, y: i64) -> i64 { acc + x * y }
+
+/// Strict 2-D matrix multiply.
+pub fn Engine.mm(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.rank() != 2u64 || b.rank() != 2u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    e.matmul(a, b)?
+}
+
+/// Batched matrix multiply requiring 3-D operands.
+pub fn Engine.bmm(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.rank() != 3u64 || b.rank() != 3u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    e.matmul(a, b)?
+}
+
+/// Vector dot product of two 1-D tensors.
+pub fn Engine.dot(
+    mut e: Engine,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.rank() != 1u64 || b.rank() != 1u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    e.matmul(a, b)?
+}

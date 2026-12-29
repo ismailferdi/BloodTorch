@@ -1,0 +1,221 @@
+/// Random number generation: xoshiro256** with SplitMix64 seeding,
+/// plus uniform/normal/integer/permutation sampling helpers.
+namespace bloodtorch.engine
+
+@overflow(wrap)
+priv fn splitmix64(x: u64) -> u64 {
+    let z = x + 0x9e3779b97f4a7c15u64
+    let z1 = (z ^ (z >> 30u64)) * 0xbf58476d1ce4e5b9u64
+    let z2 = (z1 ^ (z1 >> 27u64)) * 0x94d049bb133111ebu64
+    z2 ^ (z2 >> 31u64)
+}
+
+/// Seed the engine's generator deterministically.
+pub fn Engine.manual_seed(mut e: Engine, seed: u64) {
+    let s0 = splitmix64(seed)
+    let s1 = splitmix64(s0)
+    let s2 = splitmix64(s1)
+    let s3 = splitmix64(s2)
+    e.rng_state[0] = s0
+    e.rng_state[1] = s1
+    e.rng_state[2] = s2
+    e.rng_state[3] = s3
+    e.rng_spare = 0.0
+    e.rng_has_spare = false
+}
+
+/// xoshiro256** next 64-bit output.
+@overflow(wrap)
+pub fn Engine.next_u64(mut e: Engine) -> u64 {
+    let result = (e.rng_state[1] * 5u64).rotate_left(7u64) * 9u64
+    let t = e.rng_state[1] << 17u64
+    e.rng_state[2] ^= e.rng_state[0]
+    e.rng_state[3] ^= e.rng_state[1]
+    e.rng_state[1] ^= e.rng_state[2]
+    e.rng_state[0] ^= e.rng_state[3]
+    e.rng_state[2] ^= t
+    e.rng_state[3] = e.rng_state[3].rotate_left(45u64)
+    result
+}
+
+/// Uniform f64 in [0, 1) using the top 53 bits.
+pub fn Engine.uniform_f64(mut e: Engine) -> f64 {
+    let bits = e.next_u64() >> 11u64
+    bits.to_f64() * (1.0 / 9007199254740992.0)
+}
+
+/// Standard normal sample (Box-Muller with spare cache).
+pub fn Engine.normal_f64(mut e: Engine) -> f64 {
+    if e.rng_has_spare {
+        e.rng_has_spare = false
+        return e.rng_spare
+    }
+    let u1 = 1.0 - e.uniform_f64()
+    let u2 = e.uniform_f64()
+    let r = (-2.0 * u1.ln()).sqrt()
+    let theta = 2.0 * std.f64.PI * u2
+    e.rng_spare = r * theta.sin()
+    e.rng_has_spare = true
+    r * theta.cos()
+}
+
+@overflow(wrap)
+priv fn wrap_sub_u64(a: u64, b: u64) -> u64 { a - b }
+
+/// Uniform integer in [low, high) with rejection sampling to avoid modulo bias.
+pub fn Engine.uniform_int(mut e: Engine, low: i64, high: i64) -> i64 fails { bloodtorch.core.BtError } {
+    if high <= low { fail bloodtorch.core.BtError.InvalidArgument }
+    let span = (high - low).to_u64()
+    let threshold = wrap_sub_u64(0u64, span) % span
+    let found: i64 = low
+    let done = false
+    while !done {
+        let v = e.next_u64()
+        if v >= threshold {
+            found = low + (v % span).to_i64()
+            done = true
+        }
+    }
+    found
+}
+
+/// Uniform random tensor in [0, 1) with dtype (floating dtypes only).
+pub fn Engine.rand(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !dtype.is_floating() { fail bloodtorch.core.BtError.UnsupportedDType }
+    if requires_grad && !dtype.can_require_grad() { fail bloodtorch.core.BtError.NotDifferentiable }
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape.clone())
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, e.uniform_f64())?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Standard normal random tensor.
+pub fn Engine.randn(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !dtype.is_floating() { fail bloodtorch.core.BtError.UnsupportedDType }
+    if requires_grad && !dtype.can_require_grad() { fail bloodtorch.core.BtError.NotDifferentiable }
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape.clone())
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, e.normal_f64())?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Normal random tensor with mean and standard deviation.
+pub fn Engine.normal(
+    mut e: Engine,
+    mean: f64,
+    std: f64,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !dtype.is_floating() { fail bloodtorch.core.BtError.UnsupportedDType }
+    if requires_grad && !dtype.can_require_grad() { fail bloodtorch.core.BtError.NotDifferentiable }
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape.clone())
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, mean + std * e.normal_f64())?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Uniform random integer tensor in [low, high) with an integer dtype.
+pub fn Engine.randint(
+    mut e: Engine,
+    low: i64,
+    high: i64,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !dtype.is_integer() { fail bloodtorch.core.BtError.UnsupportedDType }
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape.clone())
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        let v = e.uniform_int(low, high)?
+        bloodtorch.core.store_scalar_i64(mut data, i * es, dtype, v)?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Bernoulli(p) tensor: 1 where uniform < p, else 0 (floating dtype).
+pub fn Engine.bernoulli(
+    mut e: Engine,
+    p: f64,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if !dtype.is_floating() { fail bloodtorch.core.BtError.UnsupportedDType }
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape.clone())
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        let v = if e.uniform_f64() < p { 1.0 } else { 0.0 }
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, v)?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Random permutation of 0..n as an int64 tensor.
+pub fn Engine.randperm(
+    mut e: Engine,
+    n: u64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let data = Vec.filled<u8>(n * 8u64, 0u8)
+    let perm: Vec<i64> = Vec.with_capacity<i64>(n)
+    for i in 0..n { perm.push(i.to_i64()) }
+    if n > 1u64 {
+        let i = n
+        while i > 1u64 {
+            i -= 1u64
+            let j = e.uniform_int(0i64, i.to_i64() + 1i64)?
+            let tmp = perm[i]
+            perm[i] = perm[j.to_u64()]
+            perm[j.to_u64()] = tmp
+        }
+    }
+    for i in 0..n {
+        bloodtorch.core.store_scalar_i64(mut data, i * 8u64, .I64, perm[i])?
+    }
+    let shape: Vec<i64> = [n.to_i64()]
+    e.tensor_from_bytes(move data, .I64, shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Random tensor with the same shape/dtype as `t`.
+pub fn Engine.rand_like(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.rand(t.shape.clone(), t.dtype, requires_grad)?
+}
+
+/// Normal random tensor with the same shape/dtype as `t`.
+pub fn Engine.randn_like(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.randn(t.shape.clone(), t.dtype, requires_grad)?
+}

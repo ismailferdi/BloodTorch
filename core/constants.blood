@@ -1,0 +1,11 @@
+/// Shared framework constants.
+namespace bloodtorch.core
+
+/// Sentinel stored in `Tensor.grad_fn` when a tensor is a leaf (no producing graph node).
+pub const NO_GRAD_FN: u64 = std.u64.MAX
+
+/// Version of the native BloodTorch serialization format.
+pub const SERIALIZATION_VERSION: u16 = 1u16
+
+/// Alignment used by CPU storage allocations.
+pub const CPU_ALLOC_ALIGN: u64 = 64u64

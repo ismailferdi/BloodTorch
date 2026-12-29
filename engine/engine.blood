@@ -1,0 +1,726 @@
+/// The BloodTorch execution engine. An Engine owns all tensor storages, autograd graph
+/// nodes and accumulated gradients for one training/inference context. Tensors are
+/// lightweight metadata (storage index + offset + shape/strides) valid while their Engine lives.
+namespace bloodtorch.engine
+
+/// Execution engine state.
+pub struct Engine {
+    pub storages: Vec<bloodtorch.core.Storage>
+    pub nodes: Vec<bloodtorch.autograd.GraphNode>
+    pub grads: Map<u64, bloodtorch.tensor.Tensor>
+    pub tensors: Map<u64, bloodtorch.tensor.Tensor>
+    pub tensor_count: u64
+    pub grad_enabled: bool
+    pub rng_state: [u64; 4]
+    pub rng_spare: f64
+    pub rng_has_spare: bool
+}
+
+pub fn Engine.new() -> Engine {
+    let st: [u64; 4] = [0x9e3779b97f4a7c15u64, 0xbf58476d1ce4e5b9u64, 0x94d049bb133111ebu64, 0x2545f4914f6cdd1du64]
+    Engine {
+        storages: Vec.new()
+        nodes: Vec.new()
+        grads: Map.new()
+        tensors: Map.new()
+        tensor_count: 0u64
+        grad_enabled: true
+        rng_state: st
+        rng_spare: 0.0
+        rng_has_spare: false
+    }
+}
+
+pub fn Engine.new_id(mut e: Engine) -> u64 {
+    let id = e.tensor_count
+    e.tensor_count += 1u64
+    id
+}
+
+pub fn Engine.push_storage(mut e: Engine, move storage: bloodtorch.core.Storage) -> u64 {
+    let id = e.storages.len()
+    e.storages.push(move storage)
+    id
+}
+
+/// Register a freshly allocated byte buffer as storage and return its storage id.
+pub fn Engine.add_storage_bytes(
+    mut e: Engine,
+    move data: Vec<u8>,
+    dtype: bloodtorch.core.DType,
+    device: bloodtorch.core.Device,
+) -> u64 {
+    let s = bloodtorch.core.Storage.from_bytes(move data, dtype, device)
+    e.push_storage(move s)
+}
+
+/// Build a tensor that owns new contiguous storage bytes.
+pub fn Engine.tensor_from_bytes(
+    mut e: Engine,
+    move data: Vec<u8>,
+    dtype: bloodtorch.core.DType,
+    shape: Vec<i64>,
+    requires_grad: bool,
+    grad_fn: u64,
+) -> bloodtorch.tensor.Tensor {
+    let sid = e.add_storage_bytes(move data, dtype, .Cpu)
+    let strides = bloodtorch.core.contiguous_strides(shape)
+    let id = e.new_id()
+    let t = bloodtorch.tensor.Tensor {
+        id: id
+        storage: sid
+        storage_offset: 0i64
+        shape: shape.clone()
+        strides: strides
+        dtype: dtype
+        device: .Cpu
+        requires_grad: requires_grad
+        grad_fn: grad_fn
+    }
+    e.tensors.insert(id, t.clone())
+    t
+}
+
+/// Build a tensor that views an existing storage.
+pub fn Engine.tensor_view_of(
+    mut e: Engine,
+    src: bloodtorch.tensor.Tensor,
+    move shape: Vec<i64>,
+    move strides: Vec<i64>,
+    offset: i64,
+    requires_grad: bool,
+    grad_fn: u64,
+) -> bloodtorch.tensor.Tensor {
+    let id = e.new_id()
+    let t = bloodtorch.tensor.Tensor {
+        id: id
+        storage: src.storage
+        storage_offset: offset
+        shape: shape
+        strides: strides
+        dtype: src.dtype
+        device: src.device
+        requires_grad: requires_grad
+        grad_fn: grad_fn
+    }
+    e.tensors.insert(id, t.clone())
+    t
+}
+
+/// Append a graph node and return its index.
+pub fn Engine.push_node(
+    mut e: Engine,
+    move op: bloodtorch.autograd.OpKind,
+    move inputs: Vec<bloodtorch.tensor.Tensor>,
+    output_id: u64,
+) -> u64 {
+    let nid = e.nodes.len()
+    e.nodes.push(bloodtorch.autograd.GraphNode {
+        output_id: output_id
+        op: op
+        inputs: inputs
+    })
+    nid
+}
+
+fn validate_dtype(dtype: bloodtorch.core.DType) -> () fails { bloodtorch.core.BtError } {
+    if !dtype.is_supported() { fail bloodtorch.core.BtError.UnsupportedDType }
+}
+
+fn validate_grad(dtype: bloodtorch.core.DType, requires_grad: bool) -> () fails { bloodtorch.core.BtError } {
+    if requires_grad && !dtype.can_require_grad() { fail bloodtorch.core.BtError.NotDifferentiable }
+}
+
+/// Create a tensor from f64 values with an explicit shape and dtype.
+pub fn Engine.tensor_f64(
+    mut e: Engine,
+    values: [f64],
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape)
+    if n != values.len() { fail bloodtorch.core.BtError.InvalidShape }
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, values[i])?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Create a tensor from i64 values with an explicit shape and dtype.
+pub fn Engine.tensor_i64(
+    mut e: Engine,
+    values: [i64],
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape)
+    if n != values.len() { fail bloodtorch.core.BtError.InvalidShape }
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_i64(mut data, i * es, dtype, values[i])?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Create a tensor from bool values with an explicit shape and dtype.
+pub fn Engine.tensor_bool(
+    mut e: Engine,
+    values: [bool],
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape)
+    if n != values.len() { fail bloodtorch.core.BtError.InvalidShape }
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_bool(mut data, i * es, dtype, values[i])?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Create a tensor filled with `value`.
+pub fn Engine.full(
+    mut e: Engine,
+    shape: Vec<i64>,
+    value: f64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape)
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, value)?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+pub fn Engine.zeros(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.full(shape, 0.0, dtype, requires_grad)?
+}
+
+pub fn Engine.ones(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.full(shape, 1.0, dtype, requires_grad)?
+}
+
+/// Allocate a zero-filled tensor (deterministic stand-in for uninitialized `empty`).
+pub fn Engine.empty(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    bloodtorch.core.check_shape(shape)?
+    let n = bloodtorch.core.numel(shape)
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    e.tensor_from_bytes(move data, dtype, shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+pub fn Engine.full_like(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    value: f64,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.full(t.shape.clone(), value, t.dtype, requires_grad)?
+}
+
+pub fn Engine.zeros_like(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.zeros(t.shape.clone(), t.dtype, requires_grad)?
+}
+
+pub fn Engine.ones_like(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.ones(t.shape.clone(), t.dtype, requires_grad)?
+}
+
+/// Identity matrix of shape `[n, m]`.
+pub fn Engine.eye(
+    mut e: Engine,
+    n: u64,
+    m: u64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    let shape: Vec<i64> = [n.to_i64(), m.to_i64()]
+    let total = n * m
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(total * es, 0u8)
+    let lim = if n < m { n } else { m }
+    for i in 0..lim {
+        bloodtorch.core.store_scalar_f64(mut data, (i * m + i) * es, dtype, 1.0)?
+    }
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Evenly spaced values in `[start, end)` with `step`.
+pub fn Engine.arange(
+    mut e: Engine,
+    start: f64,
+    end: f64,
+    step: f64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    if step == 0.0 { fail bloodtorch.core.BtError.InvalidArgument }
+    let n: u64 = if step > 0.0 {
+        if end <= start { 0u64 } else { ((end - start) / step).ceil().to_u64() }
+    } else {
+        if start <= end { 0u64 } else { ((start - end) / (-step)).ceil().to_u64() }
+    }
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        let v = start + i.to_f64() * step
+        bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, v)?
+    }
+    let shape: Vec<i64> = [n.to_i64()]
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// `steps` evenly spaced values from `start` to `end` inclusive.
+pub fn Engine.linspace(
+    mut e: Engine,
+    start: f64,
+    end: f64,
+    steps: u64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(steps * es, 0u8)
+    if steps == 1u64 {
+        bloodtorch.core.store_scalar_f64(mut data, 0u64, dtype, start)?
+    } else if steps > 1u64 {
+        let div = (steps - 1u64).to_f64()
+        for i in 0..steps {
+            let v = start + (end - start) * i.to_f64() / div
+            bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, v)?
+        }
+    }
+    let shape: Vec<i64> = [steps.to_i64()]
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// `base^(linspace(start, end, steps))`; default base is 10.
+pub fn Engine.logspace(
+    mut e: Engine,
+    start: f64,
+    end: f64,
+    steps: u64,
+    base: f64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    validate_dtype(dtype)?
+    validate_grad(dtype, requires_grad)?
+    let es = dtype.element_size()
+    let data = Vec.filled<u8>(steps * es, 0u8)
+    if steps == 1u64 {
+        bloodtorch.core.store_scalar_f64(mut data, 0u64, dtype, base.pow(start))?
+    } else if steps > 1u64 {
+        let div = (steps - 1u64).to_f64()
+        for i in 0..steps {
+            let p = start + (end - start) * i.to_f64() / div
+            bloodtorch.core.store_scalar_f64(mut data, i * es, dtype, base.pow(p))?
+        }
+    }
+    let shape: Vec<i64> = [steps.to_i64()]
+    e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Byte offset of logical element `linear` in tensor `t`.
+pub fn Engine.element_byte_offset(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+) -> u64 fails { bloodtorch.core.BtError } {
+    if t.storage >= e.storages.len() { fail bloodtorch.core.BtError.StorageNotFound }
+    let idx = bloodtorch.core.storage_index(t.shape, t.strides, linear)
+    let elem = t.storage_offset + idx
+    let s = e.storages[t.storage]
+    s.byte_offset(elem)?
+}
+
+/// Read logical element `linear` as f64 (integer/bool/complex-real converted).
+pub fn Engine.read_f64(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+) -> f64 fails { bloodtorch.core.BtError } {
+    let off = e.element_byte_offset(t, linear)?
+    e.read_f64_byte(t.storage, t.dtype, off)?
+}
+
+/// Read a scalar at an absolute byte offset in storage `sid`.
+pub fn Engine.read_f64_byte(
+    e: Engine,
+    sid: u64,
+    dtype: bloodtorch.core.DType,
+    off: u64,
+) -> f64 fails { bloodtorch.core.BtError } {
+    if sid >= e.storages.len() { fail bloodtorch.core.BtError.StorageNotFound }
+    let data = e.storages[sid].data
+    match dtype {
+        .F64 => bloodtorch.core.load_f64(data, off)
+        .F32 => bloodtorch.core.load_f32(data, off).to_f64()
+        .F16 => bloodtorch.core.load_f16(data, off).to_f64()
+        .BF16 => bloodtorch.core.load_bf16(data, off).to_f64()
+        .Bool => if bloodtorch.core.load_bool(data, off) { 1.0 } else { 0.0 }
+        .U8 => data[off].to_f64()
+        .I8 => bloodtorch.core.load_i8(data, off).to_f64()
+        .I16 => bloodtorch.core.load_i16(data, off).to_f64()
+        .I32 => bloodtorch.core.load_i32(data, off).to_f64()
+        .I64 => bloodtorch.core.load_i64(data, off).to_f64()
+        .Complex64 => {
+            let (re, _) = bloodtorch.core.load_complex(data, off, 8u64)
+            re
+        }
+        .Complex128 => {
+            let (re, _) = bloodtorch.core.load_complex(data, off, 16u64)
+            re
+        }
+        _ => fail bloodtorch.core.BtError.UnsupportedDType
+    }
+}
+
+/// Read logical element `linear` as i64.
+pub fn Engine.read_i64(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+) -> i64 fails { bloodtorch.core.BtError } {
+    let off = e.element_byte_offset(t, linear)?
+    let data = e.storages[t.storage].data
+    match t.dtype {
+        .F64 => bloodtorch.core.load_f64(data, off).to_i64()
+        .F32 => bloodtorch.core.load_f32(data, off).to_i64()
+        .F16 => bloodtorch.core.load_f16(data, off).to_i64()
+        .BF16 => bloodtorch.core.load_bf16(data, off).to_i64()
+        .Bool => if bloodtorch.core.load_bool(data, off) { 1i64 } else { 0i64 }
+        .U8 => data[off].to_i64()
+        .I8 => bloodtorch.core.load_i8(data, off)
+        .I16 => bloodtorch.core.load_i16(data, off)
+        .I32 => bloodtorch.core.load_i32(data, off)
+        .I64 => bloodtorch.core.load_i64(data, off)
+        .Complex64 => {
+            let (re, _) = bloodtorch.core.load_complex(data, off, 8u64)
+            re.to_i64()
+        }
+        .Complex128 => {
+            let (re, _) = bloodtorch.core.load_complex(data, off, 16u64)
+            re.to_i64()
+        }
+        _ => fail bloodtorch.core.BtError.UnsupportedDType
+    }
+}
+
+/// Read logical element `linear` as bool (nonzero is true, including NaN).
+pub fn Engine.read_bool(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+) -> bool fails { bloodtorch.core.BtError } {
+    match t.dtype {
+        .Bool => {
+            let off = e.element_byte_offset(t, linear)?
+            bloodtorch.core.load_bool(e.storages[t.storage].data, off)
+        }
+        .Complex64 | .Complex128 => {
+            let (re, im) = e.read_complex(t, linear)?
+            re != 0.0 || im != 0.0
+        }
+        _ => e.read_f64(t, linear)? != 0.0
+    }
+}
+
+/// Read logical element `linear` as a complex (real, imag) pair.
+pub fn Engine.read_complex(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+) -> (f64, f64) fails { bloodtorch.core.BtError } {
+    if t.dtype.is_complex() {
+        let off = e.element_byte_offset(t, linear)?
+        let data = e.storages[t.storage].data
+        if t.dtype == .Complex64 {
+            bloodtorch.core.load_complex(data, off, 8u64)
+        } else {
+            bloodtorch.core.load_complex(data, off, 16u64)
+        }
+    } else {
+        (e.read_f64(t, linear)?, 0.0)
+    }
+}
+
+/// Read all logical elements as f64 values in row-major order.
+pub fn Engine.to_vec_f64(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> Vec<f64> fails { bloodtorch.core.BtError } {
+    let n = t.numel()
+    let out: Vec<f64> = Vec.with_capacity<f64>(n)
+    for i in 0..n {
+        out.push(e.read_f64(t, i)?)
+    }
+    out
+}
+
+/// Read all logical elements as i64 values in row-major order.
+pub fn Engine.to_vec_i64(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> Vec<i64> fails { bloodtorch.core.BtError } {
+    let n = t.numel()
+    let out: Vec<i64> = Vec.with_capacity<i64>(n)
+    for i in 0..n {
+        out.push(e.read_i64(t, i)?)
+    }
+    out
+}
+
+/// Scalar value of a one-element tensor as f64.
+pub fn Engine.item(e: Engine, t: bloodtorch.tensor.Tensor) -> f64 fails { bloodtorch.core.BtError } {
+    if t.numel() != 1u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    e.read_f64(t, 0u64)?
+}
+
+/// Replace accumulated gradients with empty state on the engine.
+pub fn Engine.zero_grad(mut e: Engine) {
+    e.grads = Map.new()
+}
+
+/// Remove the accumulated gradient of one tensor.
+pub fn Engine.clear_grad(mut e: Engine, t: bloodtorch.tensor.Tensor) {
+    let _ = e.grads.remove(t.id)
+}
+
+/// Gradient accumulated for tensor id (None if never computed).
+pub fn Engine.grad(e: Engine, t: bloodtorch.tensor.Tensor) -> Option<bloodtorch.tensor.Tensor> {
+    e.grads.get_cloned(t.id)
+}
+
+/// Set grad mode and return the previous setting.
+pub fn Engine.set_grad_enabled(mut e: Engine, enabled: bool) -> bool {
+    let prev = e.grad_enabled
+    e.grad_enabled = enabled
+    prev
+}
+
+/// Return a copy of tensor metadata with `requires_grad` changed.
+pub fn Engine.requires_grad(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    flag: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let updated = t.with_requires_grad(flag)?
+    e.tensors.insert(updated.id, updated.clone())
+    updated
+}
+
+/// Detach a tensor from the autograd graph (shares storage, no grad tracking).
+pub fn Engine.detach(mut e: Engine, t: bloodtorch.tensor.Tensor) -> bloodtorch.tensor.Tensor {
+    e.tensor_view_of(t, t.shape.clone(), t.strides.clone(), t.storage_offset, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+/// Read a scalar at absolute element offset `elem` from `t`'s storage.
+pub fn Engine.read_f64_elem(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    elem: i64,
+) -> f64 fails { bloodtorch.core.BtError } {
+    let s = e.storages[t.storage]
+    let off = s.byte_offset(elem)?
+    e.read_f64_byte(t.storage, t.dtype, off)?
+}
+
+/// Read an i64 at an absolute element offset in `t`'s storage.
+pub fn Engine.read_i64_elem(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    elem: i64,
+) -> i64 fails { bloodtorch.core.BtError } {
+    let s = e.storages[t.storage]
+    let off = s.byte_offset(elem)?
+    let data = s.data
+    match t.dtype {
+        .F64 => bloodtorch.core.load_f64(data, off).to_i64()
+        .F32 => bloodtorch.core.load_f32(data, off).to_i64()
+        .F16 => bloodtorch.core.load_f16(data, off).to_i64()
+        .BF16 => bloodtorch.core.load_bf16(data, off).to_i64()
+        .Bool => if bloodtorch.core.load_bool(data, off) { 1i64 } else { 0i64 }
+        .U8 => data[off].to_i64()
+        .I8 => bloodtorch.core.load_i8(data, off)
+        .I16 => bloodtorch.core.load_i16(data, off)
+        .I32 => bloodtorch.core.load_i32(data, off)
+        .I64 => bloodtorch.core.load_i64(data, off)
+        .Complex64 => {
+            let (re, _) = bloodtorch.core.load_complex(data, off, 8u64)
+            re.to_i64()
+        }
+        .Complex128 => {
+            let (re, _) = bloodtorch.core.load_complex(data, off, 16u64)
+            re.to_i64()
+        }
+        _ => fail bloodtorch.core.BtError.UnsupportedDType
+    }
+}
+
+/// Read a bool at an absolute element offset in `t`'s storage.
+pub fn Engine.read_bool_elem(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    elem: i64,
+) -> bool fails { bloodtorch.core.BtError } {
+    match t.dtype {
+        .Bool => {
+            let s = e.storages[t.storage]
+            let off = s.byte_offset(elem)?
+            bloodtorch.core.load_bool(e.storages[t.storage].data, off)
+        }
+        .Complex64 | .Complex128 => {
+            let (re, im) = e.read_complex_elem(t, elem)?
+            re != 0.0 || im != 0.0
+        }
+        _ => e.read_f64_elem(t, elem)? != 0.0
+    }
+}
+
+/// Read a complex value at an absolute element offset in `t`'s storage.
+pub fn Engine.read_complex_elem(
+    e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    elem: i64,
+) -> (f64, f64) fails { bloodtorch.core.BtError } {
+    if t.dtype.is_complex() {
+        let s = e.storages[t.storage]
+        let off = s.byte_offset(elem)?
+        let data = e.storages[t.storage].data
+        if t.dtype == .Complex64 {
+            bloodtorch.core.load_complex(data, off, 8u64)
+        } else {
+            bloodtorch.core.load_complex(data, off, 16u64)
+        }
+    } else {
+        (e.read_f64_elem(t, elem)?, 0.0)
+    }
+}
+
+/// Write an f64-convertible value at logical element `linear` of tensor `t`.
+pub fn Engine.write_f64(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+    v: f64,
+) -> () fails { bloodtorch.core.BtError } {
+    if t.storage >= e.storages.len() { fail bloodtorch.core.BtError.StorageNotFound }
+    let idx = bloodtorch.core.storage_index(t.shape, t.strides, linear)
+    let elem = t.storage_offset + idx
+    e.storages[t.storage].write_f64(elem, v)?
+}
+
+/// Write an i64-convertible value at logical element `linear` of tensor `t`.
+pub fn Engine.write_i64(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+    v: i64,
+) -> () fails { bloodtorch.core.BtError } {
+    if t.storage >= e.storages.len() { fail bloodtorch.core.BtError.StorageNotFound }
+    let idx = bloodtorch.core.storage_index(t.shape, t.strides, linear)
+    let elem = t.storage_offset + idx
+    e.storages[t.storage].write_i64(elem, v)?
+}
+
+/// Write a complex value at logical element `linear` of tensor `t`.
+pub fn Engine.write_complex(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    linear: u64,
+    re: f64,
+    im: f64,
+) -> () fails { bloodtorch.core.BtError } {
+    if t.storage >= e.storages.len() { fail bloodtorch.core.BtError.StorageNotFound }
+    let idx = bloodtorch.core.storage_index(t.shape, t.strides, linear)
+    let elem = t.storage_offset + idx
+    e.storages[t.storage].write_complex(elem, re, im)?
+}
+
+/// Look up tensor metadata by id (used by the FFI/frontends and diagnostics).
+pub fn Engine.get_tensor(
+    e: Engine,
+    id: u64,
+) -> Option<bloodtorch.tensor.Tensor> {
+    e.tensors.get_cloned(id)
+}
+
+/// Look up tensor metadata or fail with StorageNotFound/InvalidArgument.
+pub fn Engine.must_tensor(
+    e: Engine,
+    id: u64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let found = e.tensors.get_cloned(id)
+    match found {
+        .Some(t) => t
+        .None => fail bloodtorch.core.BtError.InvalidArgument
+    }
+}
+
+/// Attach a freshly created autograd node to `out` and keep the engine's tensor table in sync.
+/// `out` must already have `requires_grad` set; this sets `grad_fn` and returns `out`.
+pub fn Engine.attach_node(
+    mut e: Engine,
+    move out: bloodtorch.tensor.Tensor,
+    move op: bloodtorch.autograd.OpKind,
+    move inputs: Vec<bloodtorch.tensor.Tensor>,
+) -> bloodtorch.tensor.Tensor {
+    let out2 = move out
+    let out_id = out2.id
+    let nid = e.push_node(move op, move inputs, out_id)
+    out2.grad_fn = nid
+    e.tensors.insert(out2.id, out2.clone())
+    out2
+}

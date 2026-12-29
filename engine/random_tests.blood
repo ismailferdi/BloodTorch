@@ -1,0 +1,79 @@
+namespace bloodtorch.engine
+
+test "rng deterministic under seed" {
+    let e = Engine.new()
+    e.manual_seed(12345u64)
+    let a = e.rand([5i64], .F64, false)?
+    let b = e.to_vec_f64(a)?
+    e.manual_seed(12345u64)
+    let c = e.rand([5i64], .F64, false)?
+    let d = e.to_vec_f64(c)?
+    for i in 0..5u64 { assert b[i] == d[i] }
+    e.manual_seed(999u64)
+    let f = e.to_vec_f64(e.rand([5i64], .F64, false)?)?
+    let same = true
+    for i in 0..5u64 { if b[i] != f[i] { same = false } }
+    assert !same
+}
+
+test "rng uniform statistics" {
+    let e = Engine.new()
+    e.manual_seed(42u64)
+    let n = 20000u64
+    let t = e.rand([n.to_i64()], .F64, false)?
+    let v = e.to_vec_f64(t)?
+    let sum: f64 = 0.0
+    let lo: f64 = 1.0
+    let hi: f64 = 0.0
+    for x in v {
+        assert x >= 0.0 && x < 1.0
+        if x < lo { lo = x }
+        if x > hi { hi = x }
+        sum += x
+    }
+    let mean = sum / n.to_f64()
+    assert mean > 0.48 && mean < 0.52
+    assert lo < 0.01 && hi > 0.99
+}
+
+test "rng normal statistics" {
+    let e = Engine.new()
+    e.manual_seed(7u64)
+    let n = 20000u64
+    let t = e.randn([n.to_i64()], .F64, false)?
+    let v = e.to_vec_f64(t)?
+    let sum: f64 = 0.0
+    let sq: f64 = 0.0
+    for x in v {
+        sum += x
+        sq += x * x
+    }
+    let mean = sum / n.to_f64()
+    let var = sq / n.to_f64() - mean * mean
+    assert mean > -0.04 && mean < 0.04
+    assert var > 0.93 && var < 1.07
+}
+
+test "rng randint and bernoulli and randperm" {
+    let e = Engine.new()
+    e.manual_seed(55u64)
+    let t = e.randint(-3i64, 5i64, [4000i64], .I64)?
+    let v = e.to_vec_i64(t)?
+    let counts = Vec.filled<u64>(8u64, 0u64)
+    for x in v {
+        assert x >= -3i64 && x < 5i64
+        counts[(x + 3i64).to_u64()] += 1u64
+    }
+    for c in counts { assert c > 300u64 }
+    let b = e.to_vec_f64(e.bernoulli(0.25, [8000i64], .F64)?)?
+    let ones: u64 = 0
+    for x in b { if x == 1.0 { ones += 1u64 } }
+    assert ones > 1800u64 && ones < 2200u64
+    let p = e.to_vec_i64(e.randperm(100u64)?)?
+    let seen = Vec.filled<bool>(100u64, false)
+    for x in p {
+        assert x >= 0i64 && x < 100i64
+        assert !seen[x.to_u64()]
+        seen[x.to_u64()] = true
+    }
+}

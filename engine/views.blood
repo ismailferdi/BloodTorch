@@ -1,0 +1,407 @@
+/// Shape manipulation, views and copies with autograd recording.
+namespace bloodtorch.engine
+
+/// Materialize a contiguous copy if `t` is not already contiguous.
+pub fn Engine.contiguous(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if t.is_contiguous() { return t.clone() }
+    let n = t.numel()
+    let es = t.dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+        if t.dtype.is_complex() {
+            let (ar, ai) = e.read_complex_elem(t, elem)?
+            bloodtorch.core.store_complex(mut data, i * es, es, ar, ai)
+        } else if t.dtype.is_floating() {
+            bloodtorch.core.store_scalar_f64(mut data, i * es, t.dtype, e.read_f64_elem(t, elem)?)?
+        } else if t.dtype == .Bool {
+            bloodtorch.core.store_scalar_bool(mut data, i * es, t.dtype, e.read_bool_elem(t, elem)?)?
+        } else {
+            bloodtorch.core.store_scalar_i64(mut data, i * es, t.dtype, e.read_i64_elem(t, elem)?)?
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_from_bytes(move data, t.dtype, t.shape.clone(), track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Contiguous, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Deep copy of a tensor (contiguous data, independent storage).
+pub fn Engine.clone_tensor(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let n = t.numel()
+    let es = t.dtype.element_size()
+    let data = Vec.filled<u8>(n * es, 0u8)
+    for i in 0..n {
+        let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+        if t.dtype.is_complex() {
+            let (ar, ai) = e.read_complex_elem(t, elem)?
+            bloodtorch.core.store_complex(mut data, i * es, es, ar, ai)
+        } else if t.dtype.is_floating() {
+            bloodtorch.core.store_scalar_f64(mut data, i * es, t.dtype, e.read_f64_elem(t, elem)?)?
+        } else if t.dtype == .Bool {
+            bloodtorch.core.store_scalar_bool(mut data, i * es, t.dtype, e.read_bool_elem(t, elem)?)?
+        } else {
+            bloodtorch.core.store_scalar_i64(mut data, i * es, t.dtype, e.read_i64_elem(t, elem)?)?
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_from_bytes(move data, t.dtype, t.shape.clone(), track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Clone, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Reshape `t` to `new_shape`; returns a view when contiguous, otherwise copies first.
+pub fn Engine.reshape(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    new_shape: Vec<i64>,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    bloodtorch.core.check_shape(new_shape)?
+    if bloodtorch.core.numel(new_shape.clone()) != t.numel() {
+        fail bloodtorch.core.BtError.InvalidReshape
+    }
+    if !t.is_contiguous() {
+        let c = e.contiguous(t)?
+        return e.reshape(c, new_shape)?
+    }
+    let new_strides = bloodtorch.core.contiguous_strides(new_shape.clone())
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape.clone(), new_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Reshape, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Swap two dimensions of `t` (a view).
+pub fn Engine.transpose(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim0: i64,
+    dim1: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let d0 = bloodtorch.core.normalize_dim(dim0, t.rank())?
+    let d1 = bloodtorch.core.normalize_dim(dim1, t.rank())?
+    let new_shape = t.shape.clone()
+    let new_strides = t.strides.clone()
+    if d0 != d1 {
+        let s = new_shape[d0]
+        new_shape[d0] = new_shape[d1]
+        new_shape[d1] = s
+        let st = new_strides[d0]
+        new_strides[d0] = new_strides[d1]
+        new_strides[d1] = st
+    }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape.clone(), new_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Transpose { dim0: d0, dim1: d1 }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Matrix transpose for <=2-D tensors.
+pub fn Engine.t(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let r = t.rank()
+    if r > 2u64 { fail bloodtorch.core.BtError.InvalidDimension }
+    if r < 2u64 { return t.clone() }
+    e.transpose(t, 0i64, 1i64)?
+}
+
+/// Permute dimensions of `t` according to `dims` (a view).
+pub fn Engine.permute(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<i64>,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let r = t.rank()
+    if dims.len() != r { fail bloodtorch.core.BtError.InvalidPermutation }
+    let norm = bloodtorch.core.normalize_dims(dims, r)?
+    let new_shape = Vec.with_capacity<i64>(r)
+    let new_strides = Vec.with_capacity<i64>(r)
+    for k in 0..r {
+        let d = norm[k]
+        new_shape.push(t.shape[d])
+        new_strides.push(t.strides[d])
+    }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape.clone(), new_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Permute { dims: norm }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Insert a size-1 dimension at `dim` (a view).
+pub fn Engine.unsqueeze(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let r = t.rank()
+    let target = r + 1u64
+    let d = bloodtorch.core.normalize_dim(if dim < 0i64 { dim - 1i64 } else { dim }, target)?
+    let new_shape = Vec.with_capacity<i64>(target)
+    let new_strides = Vec.with_capacity<i64>(target)
+    let stride_here = if d < r { t.shape[d] * t.strides[d] } else { 1i64 }
+    for k in 0..target {
+        if k == d {
+            new_shape.push(1i64)
+            new_strides.push(stride_here)
+        } else {
+            let src = if k > d { k - 1u64 } else { k }
+            new_shape.push(t.shape[src])
+            new_strides.push(t.strides[src])
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape.clone(), new_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Unsqueeze { dim: d }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Remove all size-1 dimensions (a view).
+pub fn Engine.squeeze(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let r = t.rank()
+    let new_shape: Vec<i64> = Vec.new()
+    let new_strides: Vec<i64> = Vec.new()
+    let removed: Vec<u64> = Vec.new()
+    for k in 0..r {
+        if t.shape[k] == 1i64 {
+            removed.push(k)
+        } else {
+            new_shape.push(t.shape[k])
+            new_strides.push(t.strides[k])
+        }
+    }
+    if removed.len() == 0u64 { return t.clone() }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape.clone(), new_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Squeeze { dims: removed }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Remove dimension `dim` if its size is 1 (otherwise returns a copy of metadata).
+pub fn Engine.squeeze_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let d = bloodtorch.core.normalize_dim(dim, t.rank())?
+    if t.shape[d] != 1i64 { return t.clone() }
+    let new_shape: Vec<i64> = Vec.new()
+    let new_strides: Vec<i64> = Vec.new()
+    for k in 0..t.rank() {
+        if k != d {
+            new_shape.push(t.shape[k])
+            new_strides.push(t.strides[k])
+        }
+    }
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape.clone(), new_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        let removed: Vec<u64> = [d]
+        e.attach_node(move out, .Squeeze { dims: removed }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Broadcast `t` to `shape` using zero-stride view semantics.
+pub fn Engine.expand(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    shape: Vec<i64>,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    bloodtorch.core.check_shape(shape)?
+    let out_strides = bloodtorch.core.broadcast_strides(t.shape.clone(), t.strides.clone(), shape.clone())?
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let input_shape = t.shape.clone()
+    let out = e.tensor_view_of(t, shape.clone(), out_strides, t.storage_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Expand { input_shape: input_shape }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Contiguous copy of `t` broadcast to `shape`.
+pub fn Engine.broadcast_to_copy(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    shape: Vec<i64>,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let v = e.expand(t, shape.clone())?
+    let c = e.contiguous(v)?
+    c
+}
+
+/// Slice along `dim`: elements `[start, end)` stepping by `step` (a view).
+pub fn Engine.slice(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    start: i64,
+    end: i64,
+    step: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let d = bloodtorch.core.normalize_dim(dim, t.rank())?
+    if step <= 0i64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let size = t.shape[d]
+    let s = if start < 0i64 { start + size } else { start }
+    let en = if end < 0i64 { end + size } else { end }
+    let lo = if s < 0i64 { 0i64 } else if s > size { size } else { s }
+    let hi = if en < 0i64 { 0i64 } else if en > size { size } else { en }
+    let length: i64 = if hi <= lo { 0i64 } else { (hi - lo + step - 1i64) / step }
+    let new_shape = t.shape.clone()
+    let new_strides = t.strides.clone()
+    new_shape[d] = length
+    new_strides[d] = t.strides[d] * step
+    let new_offset = t.storage_offset + lo * t.strides[d]
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape, new_strides, new_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Slice { dim: d, start: lo.to_u64(), end: hi.to_u64(), step: step.to_u64() }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Select one index along `dim`, removing that dimension (a view).
+pub fn Engine.select(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    index: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let d = bloodtorch.core.normalize_dim(dim, t.rank())?
+    let size = t.shape[d]
+    let idx = if index < 0i64 { index + size } else { index }
+    if idx < 0i64 || idx >= size { fail bloodtorch.core.BtError.InvalidIndex }
+    let new_shape: Vec<i64> = Vec.new()
+    let new_strides: Vec<i64> = Vec.new()
+    for k in 0..t.rank() {
+        if k != d {
+            new_shape.push(t.shape[k])
+            new_strides.push(t.strides[k])
+        }
+    }
+    let new_offset = t.storage_offset + idx * t.strides[d]
+    let track = e.grad_enabled && t.requires_grad && t.dtype.can_require_grad()
+    let out = e.tensor_view_of(t, new_shape, new_strides, new_offset, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = [t.clone()]
+        e.attach_node(move out, .Select { dim: d, index: idx }, move inputs)
+    } else {
+        out
+    }
+}
+
+/// Concatenate tensors along `dim`.
+pub fn Engine.cat(
+    mut e: Engine,
+    tensors: Vec<bloodtorch.tensor.Tensor>,
+    dim: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if tensors.len() == 0u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let first = tensors[0]
+    let d = bloodtorch.core.normalize_dim(dim, first.rank())?
+    let out_shape = first.shape.clone()
+    let mut_part = 0i64
+    let sizes: Vec<u64> = Vec.with_capacity<u64>(tensors.len())
+    let any_grad = first.requires_grad
+    for k in 0..tensors.len() {
+        let t = tensors[k]
+        if t.dtype != first.dtype || t.device != first.device { fail bloodtorch.core.BtError.DTypeMismatch }
+        if t.rank() != first.rank() { fail bloodtorch.core.BtError.ShapeMismatch }
+        for j in 0..first.rank() {
+            if j != d && t.shape[j] != first.shape[j] { fail bloodtorch.core.BtError.ShapeMismatch }
+        }
+        mut_part += t.shape[d]
+        sizes.push(t.shape[d].to_u64())
+        if t.requires_grad { any_grad = true }
+    }
+    out_shape[d] = mut_part
+    let out_numel = bloodtorch.core.numel(out_shape.clone())
+    let es = first.dtype.element_size()
+    let data = Vec.filled<u8>(out_numel * es, 0u8)
+    let out_strides = bloodtorch.core.contiguous_strides(out_shape.clone())
+    let mut_off = 0u64
+    for k in 0..tensors.len() {
+        let t = tensors[k]
+        let tn = t.numel()
+        for i in 0..tn {
+            let rem = i
+            let oi: u64 = 0u64
+            let j = first.rank()
+            while j > 0u64 {
+                j -= 1u64
+                let dd = t.shape[j].to_u64()
+                if dd == 0u64 { continue }
+                let coord = rem % dd
+                rem /= dd
+                let out_coord = if j == d { coord + mut_off } else { coord }
+                oi += out_coord * out_strides[j].to_u64()
+            }
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            if first.dtype.is_complex() {
+                let (ar, ai) = e.read_complex_elem(t, elem)?
+                bloodtorch.core.store_complex(mut data, oi * es, es, ar, ai)
+            } else if first.dtype.is_floating() {
+                bloodtorch.core.store_scalar_f64(mut data, oi * es, first.dtype, e.read_f64_elem(t, elem)?)?
+            } else if first.dtype == .Bool {
+                bloodtorch.core.store_scalar_bool(mut data, oi * es, first.dtype, e.read_bool_elem(t, elem)?)?
+            } else {
+                bloodtorch.core.store_scalar_i64(mut data, oi * es, first.dtype, e.read_i64_elem(t, elem)?)?
+            }
+        }
+        mut_off += t.shape[d].to_u64()
+    }
+    let track = e.grad_enabled && any_grad && first.dtype.can_require_grad()
+    let out_shape_moved = out_shape
+    let out = e.tensor_from_bytes(move data, first.dtype, out_shape_moved, track, bloodtorch.core.NO_GRAD_FN)
+    if track {
+        let inputs: Vec<bloodtorch.tensor.Tensor> = Vec.with_capacity<bloodtorch.tensor.Tensor>(tensors.len())
+        for k in 0..tensors.len() { inputs.push(tensors[k].clone()) }
+        e.attach_node(move out, .Cat { dim: d, sizes: sizes }, move inputs)
+    } else {
+        out
+    }
+}

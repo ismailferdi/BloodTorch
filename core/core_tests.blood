@@ -1,0 +1,71 @@
+namespace bloodtorch.core
+
+test "dtype sizes and names" {
+    assert DType.F64.element_size() == 8u64
+    assert DType.F32.element_size() == 4u64
+    assert DType.F16.element_size() == 2u64
+    assert DType.Complex128.element_size() == 16u64
+    assert DType.F32.name() == "float32"
+    assert DType.I64.is_integer()
+    assert DType.F64.is_floating()
+    assert DType.Complex64.is_complex()
+    assert DType.F32.can_require_grad()
+    assert !DType.I64.can_require_grad()
+}
+
+test "type promotion matches PyTorch table" {
+    assert promote_types(.Bool, .I64)? == .I64
+    assert promote_types(.U8, .I8)? == .I16
+    assert promote_types(.I8, .I32)? == .I32
+    assert promote_types(.U8, .I32)? == .I32
+    assert promote_types(.F16, .BF16)? == .F32
+    assert promote_types(.F16, .F32)? == .F32
+    assert promote_types(.I64, .F16)? == .F16
+    assert promote_types(.F64, .Complex64)? == .Complex128
+    assert promote_types(.F32, .Complex64)? == .Complex64
+}
+
+test "shape and strides" {
+    let s: Vec<i64> = [2i64, 3i64]
+    assert numel(s.clone()) == 6u64
+    let st = contiguous_strides(s.clone())
+    assert st[0] == 3i64 && st[1] == 1i64
+    assert is_contiguous(s.clone(), st)
+    assert storage_index(s.clone(), st, 4u64) == 4i64
+    let scalar: Vec<i64> = []
+    assert numel(scalar) == 1u64
+    let empty: Vec<i64> = [0i64, 3i64]
+    assert numel(empty) == 0u64
+}
+
+test "broadcasting shapes" {
+    let a: Vec<i64> = [2i64, 1i64, 4i64]
+    let b: Vec<i64> = [3i64, 4i64]
+    let out = broadcast_shapes(a, b)?
+    assert out.len() == 3u64 && out[0] == 2i64 && out[1] == 3i64 && out[2] == 4i64
+    let c: Vec<i64> = [2i64, 3i64]
+    let d: Vec<i64> = [3i64, 2i64]
+    let bad = try broadcast_shapes(c, d)
+    assert bad.is_err()
+}
+
+test "normalize dims" {
+    assert normalize_dim(-1i64, 3u64)? == 2u64
+    assert normalize_dim(0i64, 3u64)? == 0u64
+    let r = try normalize_dim(3i64, 3u64)
+    assert r.is_err()
+}
+
+test "byte encoding round trip" {
+    let data: Vec<u8> = Vec.filled<u8>(16u64, 0u8)
+    store_f64(mut data, 0u64, 1.25)
+    assert load_f64(data, 0u64) == 1.25
+    store_f32(mut data, 8u64, 2.5f32)
+    assert load_f32(data, 8u64) == 2.5f32
+    store_i64(mut data, 0u64, -123456789i64)
+    assert load_i64(data, 0u64) == -123456789i64
+    store_bf16(mut data, 0u64, 3.0f32)
+    assert load_bf16(data, 0u64) == 3.0f32
+    store_f16(mut data, 0u64, 1.5f32)
+    assert load_f16(data, 0u64) == 1.5f32
+}

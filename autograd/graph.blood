@@ -1,0 +1,86 @@
+/// Autograd graph records. A node captures the operation, its input tensor metadata
+/// (acting as saved tensors because tensors are immutable unless explicitly mutated),
+/// and the output tensor id it produced.
+namespace bloodtorch.autograd
+
+pub enum OpKind {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Pow,
+    Maximum,
+    Minimum,
+    FloorDivide,
+    Remainder,
+    Neg,
+    Abs,
+    Exp,
+    Log,
+    Sqrt,
+    Sin,
+    Cos,
+    Tanh,
+    Relu,
+    Sigmoid,
+    Sum { dims: Vec<u64>, keepdim: bool },
+    Mean { dims: Vec<u64>, keepdim: bool },
+    Matmul,
+    Reshape,
+    Transpose { dim0: u64, dim1: u64 },
+    Permute { dims: Vec<u64> },
+    Expand { input_shape: Vec<i64> },
+    Clone,
+    Contiguous,
+    Unsqueeze { dim: u64 },
+    Squeeze { dims: Vec<u64> },
+    Select { dim: u64, index: i64 },
+    Slice { dim: u64, start: u64, end: u64, step: u64 },
+    Cat { dim: u64, sizes: Vec<u64> },
+    Cast { to: bloodtorch.core.DType },
+}
+
+pub struct GraphNode {
+    pub output_id: u64
+    pub op: OpKind
+    pub inputs: Vec<bloodtorch.tensor.Tensor>
+}
+
+pub fn OpKind.name(op: OpKind) -> str {
+    match op {
+        .Add => "add"
+        .Sub => "sub"
+        .Mul => "mul"
+        .Div => "div"
+        .Pow => "pow"
+        .Maximum => "maximum"
+        .Minimum => "minimum"
+        .FloorDivide => "floor_divide"
+        .Remainder => "remainder"
+        .Neg => "neg"
+        .Abs => "abs"
+        .Exp => "exp"
+        .Log => "log"
+        .Sqrt => "sqrt"
+        .Sin => "sin"
+        .Cos => "cos"
+        .Tanh => "tanh"
+        .Relu => "relu"
+        .Sigmoid => "sigmoid"
+        .Sum { .. } => "sum"
+        .Mean { .. } => "mean"
+        .Matmul => "matmul"
+        .Reshape => "reshape"
+        .Transpose { .. } => "transpose"
+        .Permute { .. } => "permute"
+        .Expand { .. } => "expand"
+        .Clone => "clone"
+        .Contiguous => "contiguous"
+        .Unsqueeze { .. } => "unsqueeze"
+        .Squeeze { .. } => "squeeze"
+        .Select { .. } => "select"
+        .Slice { .. } => "slice"
+        .Cat { .. } => "cat"
+        .Cast { .. } => "cast"
+    }
+}

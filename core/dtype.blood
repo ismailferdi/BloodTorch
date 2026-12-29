@@ -1,0 +1,166 @@
+/// Data types (dtypes) and PyTorch-compatible type promotion.
+namespace bloodtorch.core
+
+@derive(Copy, Eq, std.Show)
+pub enum DType {
+    Bool,
+    U8,
+    I8,
+    I16,
+    I32,
+    I64,
+    F16,
+    BF16,
+    F32,
+    F64,
+    Complex64,
+    Complex128,
+    QInt8,
+    QUInt8,
+    QInt32,
+    QInt16,
+    QUInt4x2,
+    QUInt2x4,
+}
+
+/// PyTorch's default floating dtype.
+pub const DEFAULT_FLOAT: DType = .F32
+
+pub fn DType.element_size(d: DType) -> u64 {
+    match d {
+        .Bool => 1
+        .U8 => 1
+        .I8 => 1
+        .I16 => 2
+        .I32 => 4
+        .I64 => 8
+        .F16 => 2
+        .BF16 => 2
+        .F32 => 4
+        .F64 => 8
+        .Complex64 => 8
+        .Complex128 => 16
+        .QInt8 => 1
+        .QUInt8 => 1
+        .QInt32 => 4
+        .QInt16 => 2
+        .QUInt4x2 => 1
+        .QUInt2x4 => 1
+    }
+}
+
+pub fn DType.name(d: DType) -> str {
+    match d {
+        .Bool => "bool"
+        .U8 => "uint8"
+        .I8 => "int8"
+        .I16 => "int16"
+        .I32 => "int32"
+        .I64 => "int64"
+        .F16 => "float16"
+        .BF16 => "bfloat16"
+        .F32 => "float32"
+        .F64 => "float64"
+        .Complex64 => "complex64"
+        .Complex128 => "complex128"
+        .QInt8 => "qint8"
+        .QUInt8 => "quint8"
+        .QInt32 => "qint32"
+        .QInt16 => "qint16"
+        .QUInt4x2 => "quint4x2"
+        .QUInt2x4 => "quint2x4"
+    }
+}
+
+pub fn DType.is_bool(d: DType) -> bool { match d { .Bool => true, _ => false } }
+pub fn DType.is_signed_int(d: DType) -> bool {
+    match d { .I8 | .I16 | .I32 | .I64 => true, _ => false }
+}
+pub fn DType.is_unsigned_int(d: DType) -> bool {
+    match d { .U8 => true, _ => false }
+}
+pub fn DType.is_integer(d: DType) -> bool {
+    match d { .U8 | .I8 | .I16 | .I32 | .I64 => true, _ => false }
+}
+pub fn DType.is_floating(d: DType) -> bool {
+    match d { .F16 | .BF16 | .F32 | .F64 => true, _ => false }
+}
+pub fn DType.is_complex(d: DType) -> bool {
+    match d { .Complex64 | .Complex128 => true, _ => false }
+}
+pub fn DType.is_quantized(d: DType) -> bool {
+    match d { .QInt8 | .QUInt8 | .QInt32 | .QInt16 | .QUInt4x2 | .QUInt2x4 => true, _ => false }
+}
+/// Whether autograd may track gradients for this dtype (PyTorch: floating and complex only).
+pub fn DType.can_require_grad(d: DType) -> bool {
+    d.is_floating() || d.is_complex()
+}
+
+/// Whether the dtype has implemented storage/arithmetic support yet.
+pub fn DType.is_supported(d: DType) -> bool {
+    !d.is_quantized()
+}
+
+/// PyTorch's default scalar dtype for Python-like scalars.
+pub fn default_dtype() -> DType { DEFAULT_FLOAT }
+
+/// Categories: Bool=0, integral=1, floating=2, complex=3.
+priv fn category(d: DType) -> u64 {
+    match d {
+        .Bool => 0
+        .U8 | .I8 | .I16 | .I32 | .I64 => 1
+        .F16 | .BF16 | .F32 | .F64 => 2
+        .Complex64 | .Complex128 => 3
+        .QInt8 | .QUInt8 | .QInt32 | .QInt16 | .QUInt4x2 | .QUInt2x4 => 4
+    }
+}
+
+priv fn int_promote(a: DType, b: DType) -> DType {
+    if a == b { return a }
+    if a == .U8 || b == .U8 {
+        let other = if a == .U8 { b } else { a }
+        if other == .U8 { return .U8 }
+        if other == .I8 { return .I16 }
+        return other
+    }
+    let sa = a.element_size()
+    let sb = b.element_size()
+    if sa >= sb { a } else { b }
+}
+
+/// Promote two dtypes using PyTorch's type promotion rules.
+pub fn promote_types(a: DType, b: DType) -> DType fails { BtError } {
+    if a.is_quantized() || b.is_quantized() { fail BtError.UnsupportedDType }
+    if a == b { return a }
+    let ca = category(a)
+    let cb = category(b)
+    if ca != cb {
+        if ca == 3u64 || cb == 3u64 {
+            let c = if ca == 3u64 { a } else { b }
+            let other = if ca == 3u64 { b } else { a }
+            if c == .Complex128 || other == .F64 { return .Complex128 }
+            return .Complex64
+        }
+        if ca > cb { return a }
+        return b
+    }
+    match ca {
+        0 => .Bool
+        1 => int_promote(a, b)
+        2 => {
+            if (a == .F16 && b == .BF16) || (a == .BF16 && b == .F16) { return .F32 }
+            if a.element_size() >= b.element_size() { a } else { b }
+        }
+        3 => {
+            if a.element_size() >= b.element_size() { a } else { b }
+        }
+        _ => fail BtError.UnsupportedDType
+    }
+}
+
+/// Common dtype for a reduction (PyTorch promotes bool/integer reductions to int64).
+pub fn reduction_dtype(d: DType) -> DType fails { BtError } {
+    if d.is_quantized() { fail BtError.UnsupportedDType }
+    if d == .Bool || d.is_integer() { return .I64 }
+    d
+}

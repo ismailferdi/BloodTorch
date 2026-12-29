@@ -1,0 +1,15 @@
+/// BloodTorch native Blood frontend example: the vertical slice from the project brief.
+/// Run with `blood run main`.
+namespace bloodtorch
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, bloodtorch.core.BtError } {
+    let e = bloodtorch.engine.Engine.new()
+    let x = e.tensor_f64([1.0, 2.0, 3.0], [3i64], .F64, true)?
+    let y = e.mul(x, x)?
+    let z = e.sum(y)?
+    e.backward(z)?
+    let grad = e.grad(x) ?? x.clone()
+    let values = e.to_vec_f64(grad)?
+    std.sys.Stdio.write_out("BloodTorch native autograd: x = [1, 2, 3], (x*x).sum().backward()\n")?
+    std.sys.Stdio.write_out("x.grad = ${values}\n")?
+}

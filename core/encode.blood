@@ -1,0 +1,173 @@
+/// Little-endian encoding/decoding between raw storage bytes and typed scalar values.
+namespace bloodtorch.core
+
+@inline
+pub fn load_f64(data: [u8], at: u64) -> f64 {
+    std.f64.from_bits(std.bytes.load_u64_le(data, at))
+}
+
+@inline
+pub fn store_f64(mut data: Vec<u8>, at: u64, v: f64) {
+    let w = data.view_of_mut()
+    std.bytes.store_u64_le_slice(mut w, at, v.to_bits())
+}
+
+@inline
+pub fn load_f32(data: [u8], at: u64) -> f32 {
+    std.f32.from_bits(std.bytes.load_u32_le(data, at))
+}
+
+@inline
+pub fn store_f32(mut data: Vec<u8>, at: u64, v: f32) {
+    let w = data.view_of_mut()
+    std.bytes.store_u32_le_slice(mut w, at, v.to_bits())
+}
+
+@inline
+pub fn load_f16(data: [u8], at: u64) -> f32 {
+    let bits: u16 = std.bytes.load_u16_le(data, at)
+    std.f16.to_f32(std.f16.from_bits(bits))
+}
+
+@inline
+pub fn store_f16(mut data: Vec<u8>, at: u64, v: f32) {
+    let h: f16 = v.to_f16()
+    let w = data.view_of_mut()
+    std.bytes.store_u16_le_slice(mut w, at, std.f16.to_bits(h))
+}
+
+@inline
+pub fn load_bf16(data: [u8], at: u64) -> f32 {
+    let bits: u16 = std.bytes.load_u16_le(data, at)
+    std.f32.from_bits(bits.to_u32() << 16u32)
+}
+
+/// Round-to-nearest-even f32 -> bfloat16.
+@inline
+pub fn store_bf16(mut data: Vec<u8>, at: u64, v: f32) {
+    let bits: u32 = v.to_bits()
+    let lsb: u32 = (bits >> 16u32) & 1u32
+    let rounded: u32 = bits + 0x7fffu32 + lsb
+    let bf: u16 = (rounded >> 16u32).to_u16()
+    let w = data.view_of_mut()
+    std.bytes.store_u16_le_slice(mut w, at, bf)
+}
+
+@inline
+pub fn load_u8(data: [u8], at: u64) -> u8 { data[at] }
+
+@inline
+pub fn store_u8(mut data: Vec<u8>, at: u64, v: u8) { data[at] = v }
+
+@inline
+pub fn load_i8(data: [u8], at: u64) -> i64 { data[at].to_i8().to_i64() }
+
+@inline
+pub fn store_i8(mut data: Vec<u8>, at: u64, v: i64) {
+    data[at] = v.to_i8().to_u8()
+}
+
+@inline
+pub fn load_i16(data: [u8], at: u64) -> i64 {
+    std.bytes.load_u16_le(data, at).to_i16().to_i64()
+}
+
+@inline
+pub fn store_i16(mut data: Vec<u8>, at: u64, v: i64) {
+    let w = data.view_of_mut()
+    std.bytes.store_u16_le_slice(mut w, at, v.to_i16().to_u16())
+}
+
+@inline
+pub fn load_i32(data: [u8], at: u64) -> i64 {
+    std.bytes.load_u32_le(data, at).to_i32().to_i64()
+}
+
+@inline
+pub fn store_i32(mut data: Vec<u8>, at: u64, v: i64) {
+    let w = data.view_of_mut()
+    std.bytes.store_u32_le_slice(mut w, at, v.to_i32().to_u32())
+}
+
+@inline
+pub fn load_i64(data: [u8], at: u64) -> i64 {
+    std.bytes.load_u64_le(data, at).to_i64()
+}
+
+@inline
+pub fn store_i64(mut data: Vec<u8>, at: u64, v: i64) {
+    let w = data.view_of_mut()
+    std.bytes.store_u64_le_slice(mut w, at, v.to_u64())
+}
+
+@inline
+pub fn load_bool(data: [u8], at: u64) -> bool { data[at] != 0u8 }
+
+@inline
+pub fn store_bool(mut data: Vec<u8>, at: u64, v: bool) {
+    data[at] = if v { 1u8 } else { 0u8 }
+}
+
+/// Load a complex value (real, imag) as f64 pair.
+@inline
+pub fn load_complex(data: [u8], at: u64, esize: u64) -> (f64, f64) {
+    if esize == 8u64 {
+        (load_f32(data, at).to_f64(), load_f32(data, at + 4u64).to_f64())
+    } else {
+        (load_f64(data, at), load_f64(data, at + 8u64))
+    }
+}
+
+@inline
+pub fn store_complex(mut data: Vec<u8>, at: u64, esize: u64, re: f64, im: f64) {
+    if esize == 8u64 {
+        store_f32(mut data, at, re.to_f32())
+        store_f32(mut data, at + 4u64, im.to_f32())
+    } else {
+        store_f64(mut data, at, re)
+        store_f64(mut data, at + 8u64, im)
+    }
+}
+
+/// Encode an f64 into storage bytes according to `dtype`.
+pub fn store_scalar_f64(mut data: Vec<u8>, at: u64, dtype: DType, v: f64) -> () fails { BtError } {
+    match dtype {
+        .F64 => store_f64(mut data, at, v)
+        .F32 => store_f32(mut data, at, v.to_f32())
+        .F16 => store_f16(mut data, at, v.to_f32())
+        .BF16 => store_bf16(mut data, at, v.to_f32())
+        .Bool => store_bool(mut data, at, v != 0.0)
+        .U8 => data[at] = v.to_i64().to_u8()
+        .I8 => store_i8(mut data, at, v.to_i64())
+        .I16 => store_i16(mut data, at, v.to_i64())
+        .I32 => store_i32(mut data, at, v.to_i64())
+        .I64 => store_i64(mut data, at, v.to_i64())
+        .Complex64 => store_complex(mut data, at, 8u64, v, 0.0)
+        .Complex128 => store_complex(mut data, at, 16u64, v, 0.0)
+        _ => fail BtError.UnsupportedDType
+    }
+}
+
+/// Encode an i64 into storage bytes according to `dtype`.
+pub fn store_scalar_i64(mut data: Vec<u8>, at: u64, dtype: DType, v: i64) -> () fails { BtError } {
+    match dtype {
+        .F64 => store_f64(mut data, at, v.to_f64())
+        .F32 => store_f32(mut data, at, v.to_f32())
+        .F16 => store_f16(mut data, at, v.to_f32())
+        .BF16 => store_bf16(mut data, at, v.to_f32())
+        .Bool => store_bool(mut data, at, v != 0i64)
+        .U8 => data[at] = v.to_u8()
+        .I8 => store_i8(mut data, at, v)
+        .I16 => store_i16(mut data, at, v)
+        .I32 => store_i32(mut data, at, v)
+        .I64 => store_i64(mut data, at, v)
+        .Complex64 => store_complex(mut data, at, 8u64, v.to_f64(), 0.0)
+        .Complex128 => store_complex(mut data, at, 16u64, v.to_f64(), 0.0)
+        _ => fail BtError.UnsupportedDType
+    }
+}
+
+/// Encode a bool into storage bytes according to `dtype`.
+pub fn store_scalar_bool(mut data: Vec<u8>, at: u64, dtype: DType, v: bool) -> () fails { BtError } {
+    store_scalar_i64(mut data, at, dtype, if v { 1i64 } else { 0i64 })?
+}

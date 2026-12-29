@@ -1,0 +1,52 @@
+/// Tensor metadata: a view of an Engine-owned storage described by shape and strides.
+namespace bloodtorch.tensor
+
+/// Tensor metadata. The tensor data lives in `Engine.storages[storage]` at element
+/// `storage_offset`, addressed by `shape`/`strides` (in elements).
+pub struct Tensor {
+    pub id: u64
+    pub storage: u64
+    pub storage_offset: i64
+    pub shape: Vec<i64>
+    pub strides: Vec<i64>
+    pub dtype: bloodtorch.core.DType
+    pub device: bloodtorch.core.Device
+    pub requires_grad: bool
+    pub grad_fn: u64
+}
+
+pub fn Tensor.rank(t: Tensor) -> u64 { t.shape.len() }
+
+pub fn Tensor.numel(t: Tensor) -> u64 { bloodtorch.core.numel(t.shape) }
+
+pub fn Tensor.element_size(t: Tensor) -> u64 { t.dtype.element_size() }
+
+pub fn Tensor.is_contiguous(t: Tensor) -> bool {
+    bloodtorch.core.is_contiguous(t.shape, t.strides)
+}
+
+pub fn Tensor.is_scalar(t: Tensor) -> bool { t.shape.len() == 0u64 }
+
+pub fn Tensor.is_leaf(t: Tensor) -> bool { t.grad_fn == bloodtorch.core.NO_GRAD_FN }
+
+/// Shape as a freshly owned vector (convenience for callers that move it).
+pub fn Tensor.shape_vec(t: Tensor) -> Vec<i64> { t.shape.clone() }
+
+/// Strides as a freshly owned vector.
+pub fn Tensor.strides_vec(t: Tensor) -> Vec<i64> { t.strides.clone() }
+
+/// Copy metadata with `requires_grad` replaced. The tensor id and grad_fn are preserved.
+pub fn Tensor.with_requires_grad(t: Tensor, flag: bool) -> Tensor fails { bloodtorch.core.BtError } {
+    if flag && !t.dtype.can_require_grad() { fail bloodtorch.core.BtError.NotDifferentiable }
+    Tensor {
+        id: t.id
+        storage: t.storage
+        storage_offset: t.storage_offset
+        shape: t.shape.clone()
+        strides: t.strides.clone()
+        dtype: t.dtype
+        device: t.device
+        requires_grad: flag
+        grad_fn: t.grad_fn
+    }
+}
