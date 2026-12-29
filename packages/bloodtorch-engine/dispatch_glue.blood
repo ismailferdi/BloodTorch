@@ -1,0 +1,265 @@
+/// Dispatch glue: argument records, kernel function-pointer table, registration of the
+/// built-in CPU kernels, and frontend helper entry points.
+namespace bloodtorch.engine
+
+/// Kernel argument payload. One variant per operator family; the kernel function also
+/// receives the OpId so a registered kernel can handle several ops or a single one.
+pub enum DispatchArgs {
+    Binary(bloodtorch.tensor.Tensor, bloodtorch.tensor.Tensor),
+    Unary(bloodtorch.tensor.Tensor),
+    DimReduce { tensor: bloodtorch.tensor.Tensor, dims: Vec<i64>, keepdim: bool },
+    CreateF64 { values: Vec<f64>, shape: Vec<i64>, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateI64 { values: Vec<i64>, shape: Vec<i64>, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateBool { values: Vec<bool>, shape: Vec<i64>, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateFull { shape: Vec<i64>, value: f64, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateEmpty { shape: Vec<i64>, dtype: bloodtorch.core.DType },
+    CreateEye { n: u64, m: u64, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateArange { start: f64, end: f64, step: f64, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateLinspace { start: f64, end: f64, steps: u64, dtype: bloodtorch.core.DType, requires_grad: bool },
+    CreateLogspace { start: f64, end: f64, steps: u64, base: f64, dtype: bloodtorch.core.DType, requires_grad: bool },
+}
+
+/// Kernel slot ids for built-in CPU handlers; backend packages may allocate additional slots
+/// and extend `dispatch_invoke_slot` for their device without changing frontend methods.
+pub const KERNEL_SLOT_BINARY: u64 = 0u64
+pub const KERNEL_SLOT_COMPARE: u64 = 1u64
+pub const KERNEL_SLOT_UNARY: u64 = 2u64
+pub const KERNEL_SLOT_CREATION: u64 = 3u64
+pub const KERNEL_SLOT_REDUCE: u64 = 4u64
+
+/// Register a kernel key pointing at a kernel slot.
+pub fn Engine.register_kernel(
+    mut e: Engine,
+    key: bloodtorch.dispatch.KernelKey,
+    slot: u64,
+) -> u64 {
+    e.dispatch.register(key, slot)
+}
+
+/// Look up the winning kernel slot for a query key (for diagnostics/tests).
+pub fn Engine.dispatch_slot(
+    e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    dtype: bloodtorch.core.DType,
+    device: bloodtorch.core.Device,
+    grad: bloodtorch.dispatch.AutogradMode,
+) -> Option<u64> {
+    let key = bloodtorch.dispatch.KernelKey {
+        op: op
+        dtype: .Some(dtype)
+        device: device
+        grad: .Some(grad)
+    }
+    e.dispatch.lookup(key)
+}
+
+/// Core dispatch entry: resolve the kernel for (op, dtype, device, grad-mode) and call it.
+pub fn Engine.dispatch(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    dtype: bloodtorch.core.DType,
+    device: bloodtorch.core.Device,
+    grad: bloodtorch.dispatch.AutogradMode,
+    move args: DispatchArgs,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let key = bloodtorch.dispatch.KernelKey {
+        op: op
+        dtype: .Some(dtype)
+        device: device
+        grad: .Some(grad)
+    }
+    let slot_opt = e.dispatch.lookup(key)
+    match slot_opt {
+        .None => fail bloodtorch.core.BtError.UnsupportedOperation
+        .Some(slot) => {
+            let res = dispatch_invoke_slot(slot, mut e, op, args)
+            match move res {
+                .Ok(t) => t
+                .Err(err) => fail err
+            }
+        }
+    }
+}
+
+priv fn dispatch_invoke_slot(
+    slot: u64,
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    move args: DispatchArgs,
+) -> Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError> {
+    if slot == KERNEL_SLOT_BINARY { return kernel_binary(mut e, op, args) }
+    if slot == KERNEL_SLOT_COMPARE { return kernel_compare(mut e, op, args) }
+    if slot == KERNEL_SLOT_UNARY { return kernel_unary(mut e, op, args) }
+    if slot == KERNEL_SLOT_CREATION { return kernel_creation(mut e, op, args) }
+    if slot == KERNEL_SLOT_REDUCE { return kernel_reduce(mut e, op, args) }
+    .Err(bloodtorch.core.BtError.UnsupportedOperation)
+}
+
+/// Register the built-in CPU kernels with wildcard dtype and autograd-mode entries.
+pub fn Engine.register_builtin_kernels(mut e: Engine) {
+    let bin_slot = KERNEL_SLOT_BINARY
+    let cmp_slot = KERNEL_SLOT_COMPARE
+    let un_slot = KERNEL_SLOT_UNARY
+    let creation_slot = KERNEL_SLOT_CREATION
+    let reduce_slot = KERNEL_SLOT_REDUCE
+
+    let ops: Vec<(bloodtorch.dispatch.OpId, u64)> = [
+        (.Add, bin_slot),
+        (.Sub, bin_slot),
+        (.Mul, bin_slot),
+        (.Div, bin_slot),
+        (.Pow, bin_slot),
+        (.Maximum, bin_slot),
+        (.Minimum, bin_slot),
+        (.FloorDivide, bin_slot),
+        (.Remainder, bin_slot),
+        (.Eq, cmp_slot),
+        (.Ne, cmp_slot),
+        (.Lt, cmp_slot),
+        (.Le, cmp_slot),
+        (.Gt, cmp_slot),
+        (.Ge, cmp_slot),
+        (.Neg, un_slot),
+        (.Abs, un_slot),
+        (.Exp, un_slot),
+        (.Log, un_slot),
+        (.Sqrt, un_slot),
+        (.Sin, un_slot),
+        (.Cos, un_slot),
+        (.Tanh, un_slot),
+        (.Relu, un_slot),
+        (.Sigmoid, un_slot),
+        (.Floor, un_slot),
+        (.Ceil, un_slot),
+        (.Round, un_slot),
+        (.Trunc, un_slot),
+        (.Sign, un_slot),
+        (.Reciprocal, un_slot),
+        (.Square, un_slot),
+        (.Log1p, un_slot),
+        (.Expm1, un_slot),
+        (.Erf, un_slot),
+        (.CreateTensorF64, creation_slot),
+        (.CreateTensorI64, creation_slot),
+        (.CreateTensorBool, creation_slot),
+        (.CreateFull, creation_slot),
+        (.CreateZeros, creation_slot),
+        (.CreateOnes, creation_slot),
+        (.CreateEmpty, creation_slot),
+        (.CreateEye, creation_slot),
+        (.CreateArange, creation_slot),
+        (.CreateLinspace, creation_slot),
+        (.CreateLogspace, creation_slot),
+        (.SumDim, reduce_slot),
+        (.MeanDim, reduce_slot),
+        (.Prod, reduce_slot),
+    ]
+    for item in ops {
+        let op = item.0
+        let slot = item.1
+        let key = bloodtorch.dispatch.KernelKey {
+            op: op
+            dtype: .None
+            device: .Cpu
+            grad: .None
+        }
+        let _ = e.dispatch.register(key, slot)
+    }
+}
+
+fn binary_key_dtype(
+    op: bloodtorch.dispatch.OpId,
+    a: bloodtorch.core.DType,
+    b: bloodtorch.core.DType,
+) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
+    let p = bloodtorch.core.promote_types(a, b)?
+    if op == .Div {
+        if p.is_floating() || p.is_complex() { p } else { bloodtorch.core.default_dtype() }
+    } else {
+        p
+    }
+}
+
+fn unary_key_dtype(
+    op: bloodtorch.dispatch.OpId,
+    dt: bloodtorch.core.DType,
+) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
+    if dt.is_quantized() { fail bloodtorch.core.BtError.UnsupportedDType }
+    if op == .Abs {
+        if dt == .Complex64 { return .F32 }
+        if dt == .Complex128 { return .F64 }
+        return dt
+    }
+    if op == .Neg || op == .Relu || op == .Floor || op == .Ceil || op == .Round || op == .Trunc || op == .Sign || op == .Square { return dt }
+    if op == .Reciprocal || op == .Log1p || op == .Expm1 || op == .Erf {
+        if dt.is_complex() { return dt }
+        if dt.is_floating() { return dt }
+        return bloodtorch.core.default_dtype()
+    }
+    if dt.is_complex() { return dt }
+    if dt.is_floating() { return dt }
+    bloodtorch.core.default_dtype()
+}
+
+/// Dispatch helper for binary arithmetic ops.
+pub fn Engine.dispatch_binary(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.device != b.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    let out_dtype = binary_key_dtype(op, a.dtype, b.dtype)?
+    let track = e.grad_enabled && (a.requires_grad || b.requires_grad) && out_dtype.can_require_grad()
+    let mode: bloodtorch.dispatch.AutogradMode = if track { .Grad } else { .NoGrad }
+    e.dispatch(op, out_dtype, a.device, mode, .Binary(a.clone(), b.clone()))?
+}
+
+/// Dispatch helper for comparison ops (always bool output, no grad).
+pub fn Engine.dispatch_compare(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if a.device != b.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    e.dispatch(op, .Bool, a.device, .NoGrad, .Binary(a.clone(), b.clone()))?
+}
+
+/// Dispatch helper for unary ops.
+pub fn Engine.dispatch_unary(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out_dtype = unary_key_dtype(op, t.dtype)?
+    let unsupported_grad = t.dtype == .Bool && (op == .Neg || op == .Abs || op == .Relu || op == .Floor || op == .Ceil || op == .Round || op == .Trunc || op == .Sign || op == .Square)
+    let track = e.grad_enabled && t.requires_grad && out_dtype.can_require_grad() && !unsupported_grad
+    let mode: bloodtorch.dispatch.AutogradMode = if track { .Grad } else { .NoGrad }
+    e.dispatch(op, out_dtype, t.device, mode, .Unary(t.clone()))?
+}
+
+/// Dispatch helper for dimension reductions sum/mean.
+pub fn Engine.dispatch_dim_reduce(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<i64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out_dtype = bloodtorch.core.reduction_dtype(t.dtype)?
+    let track = e.grad_enabled && t.requires_grad && out_dtype.can_require_grad()
+    let mode: bloodtorch.dispatch.AutogradMode = if track { .Grad } else { .NoGrad }
+    e.dispatch(op, out_dtype, t.device, mode, .DimReduce { tensor: t.clone(), dims: dims.clone(), keepdim: keepdim })?
+}
+
+/// Dispatch helper for full product reduction.
+pub fn Engine.dispatch_prod(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let out_dtype = bloodtorch.core.reduction_dtype(t.dtype)?
+    let track = e.grad_enabled && t.requires_grad && out_dtype.can_require_grad()
+    let mode: bloodtorch.dispatch.AutogradMode = if track { .Grad } else { .NoGrad }
+    e.dispatch(.Prod, out_dtype, t.device, mode, .Unary(t.clone()))?
+}

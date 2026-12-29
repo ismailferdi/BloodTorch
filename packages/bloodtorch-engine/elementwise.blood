@@ -8,7 +8,7 @@ priv enum BinaryKind { Add, Sub, Mul, Div, Pow, Max, Min, FloorDiv, Remainder }
 priv enum CompareKind { Eq, Ne, Lt, Le, Gt, Ge }
 
 @derive(Copy, Eq)
-priv enum UnaryKind { Neg, Abs, Exp, Log, Sqrt, Sin, Cos, Tanh, Relu, Sigmoid }
+priv enum UnaryKind { Neg, Abs, Exp, Log, Sqrt, Sin, Cos, Tanh, Relu, Sigmoid, Floor, Ceil, Round, Trunc, Sign, Reciprocal, Square, Log1p, Expm1, Erf }
 
 /// Attach an autograd node to an output tensor produced by `op`.
 priv fn finish_op(
@@ -50,6 +50,16 @@ priv fn unary_op_name(kind: UnaryKind) -> bloodtorch.autograd.OpKind {
         .Tanh => .Tanh
         .Relu => .Relu
         .Sigmoid => .Sigmoid
+        .Floor => .Floor
+        .Ceil => .Ceil
+        .Round => .Round
+        .Trunc => .Trunc
+        .Sign => .Sign
+        .Reciprocal => .Reciprocal
+        .Square => .Square
+        .Log1p => .Log1p
+        .Expm1 => .Expm1
+        .Erf => .Erf
     }
 }
 
@@ -240,7 +250,7 @@ pub fn Engine.add(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Add)?
+    e.dispatch_binary(.Add, a, b)?
 }
 
 pub fn Engine.sub(
@@ -248,7 +258,7 @@ pub fn Engine.sub(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Sub)?
+    e.dispatch_binary(.Sub, a, b)?
 }
 
 pub fn Engine.mul(
@@ -256,7 +266,7 @@ pub fn Engine.mul(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Mul)?
+    e.dispatch_binary(.Mul, a, b)?
 }
 
 pub fn Engine.div(
@@ -264,7 +274,7 @@ pub fn Engine.div(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Div)?
+    e.dispatch_binary(.Div, a, b)?
 }
 
 pub fn Engine.pow(
@@ -272,7 +282,7 @@ pub fn Engine.pow(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Pow)?
+    e.dispatch_binary(.Pow, a, b)?
 }
 
 pub fn Engine.maximum(
@@ -280,7 +290,7 @@ pub fn Engine.maximum(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Max)?
+    e.dispatch_binary(.Maximum, a, b)?
 }
 
 pub fn Engine.minimum(
@@ -288,7 +298,7 @@ pub fn Engine.minimum(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Min)?
+    e.dispatch_binary(.Minimum, a, b)?
 }
 
 pub fn Engine.floor_divide(
@@ -296,7 +306,7 @@ pub fn Engine.floor_divide(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .FloorDiv)?
+    e.dispatch_binary(.FloorDivide, a, b)?
 }
 
 pub fn Engine.remainder(
@@ -304,7 +314,7 @@ pub fn Engine.remainder(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    binary_op(mut e, a, b, .Remainder)?
+    e.dispatch_binary(.Remainder, a, b)?
 }
 
 /// Comparison kernel; always yields a Bool tensor with no grad tracking.
@@ -390,7 +400,7 @@ pub fn Engine.eq(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    compare_op(mut e, a, b, .Eq)?
+    e.dispatch_compare(.Eq, a, b)?
 }
 
 pub fn Engine.ne(
@@ -398,7 +408,7 @@ pub fn Engine.ne(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    compare_op(mut e, a, b, .Ne)?
+    e.dispatch_compare(.Ne, a, b)?
 }
 
 pub fn Engine.lt(
@@ -406,7 +416,7 @@ pub fn Engine.lt(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    compare_op(mut e, a, b, .Lt)?
+    e.dispatch_compare(.Lt, a, b)?
 }
 
 pub fn Engine.le(
@@ -414,7 +424,7 @@ pub fn Engine.le(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    compare_op(mut e, a, b, .Le)?
+    e.dispatch_compare(.Le, a, b)?
 }
 
 pub fn Engine.gt(
@@ -422,7 +432,7 @@ pub fn Engine.gt(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    compare_op(mut e, a, b, .Gt)?
+    e.dispatch_compare(.Gt, a, b)?
 }
 
 pub fn Engine.ge(
@@ -430,7 +440,7 @@ pub fn Engine.ge(
     a: bloodtorch.tensor.Tensor,
     b: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    compare_op(mut e, a, b, .Ge)?
+    e.dispatch_compare(.Ge, a, b)?
 }
 
 priv fn unary_result_dtype(
@@ -439,12 +449,13 @@ priv fn unary_result_dtype(
 ) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
     if dt.is_quantized() { fail bloodtorch.core.BtError.UnsupportedDType }
     match kind {
-        .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh | .Sigmoid => {
+        .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh | .Sigmoid | .Log1p | .Expm1 | .Erf | .Reciprocal => {
             if dt.is_complex() { dt } else if dt.is_floating() { dt } else { bloodtorch.core.default_dtype() }
         }
         .Abs => {
             if dt == .Complex64 { .F32 } else if dt == .Complex128 { .F64 } else { dt }
         }
+        .Floor | .Ceil | .Round | .Trunc | .Sign | .Square => dt
         _ => dt
     }
 }
@@ -455,7 +466,7 @@ priv fn unary_op(
     kind: UnaryKind,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
     let out_dtype = unary_result_dtype(kind, t.dtype)?
-    if t.dtype == .Bool && (kind == .Neg || kind == .Abs || kind == .Relu) {
+    if t.dtype == .Bool && (kind == .Neg || kind == .Abs || kind == .Relu || kind == .Floor || kind == .Ceil || kind == .Round || kind == .Trunc || kind == .Sign || kind == .Square) {
         fail bloodtorch.core.BtError.UnsupportedOperation
     }
     let n = t.numel()
@@ -496,6 +507,7 @@ priv fn unary_op(
                 .Relu => vb
                 .Sigmoid => vb
                 .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh => vb
+                _ => vb
             }
             bloodtorch.core.store_scalar_bool(mut data, i, out_dtype, r)?
         }
@@ -528,6 +540,16 @@ fn float_unary(kind: UnaryKind, v: f64) -> f64 fails { bloodtorch.core.BtError }
         .Tanh => v.tanh()
         .Relu => if v > 0.0 { v } else { 0.0 }
         .Sigmoid => 1.0 / (1.0 + (-v).exp())
+        .Floor => v.floor()
+        .Ceil => v.ceil()
+        .Round => v.round_ties_even()
+        .Trunc => v.trunc()
+        .Sign => if v > 0.0 { 1.0 } else if v < 0.0 { -1.0 } else { 0.0 }
+        .Reciprocal => 1.0 / v
+        .Square => v * v
+        .Log1p => v.log1p()
+        .Expm1 => v.expm1()
+        .Erf => v.erf()
     }
 }
 
@@ -538,7 +560,10 @@ priv fn int_unary(kind: UnaryKind, v: i64) -> i64 fails { bloodtorch.core.BtErro
         .Abs => if v < 0i64 { -v } else { v }
         .Relu => if v > 0i64 { v } else { 0i64 }
         .Sigmoid => if v > 0i64 { 1i64 } else { 0i64 }
-        .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh => fail bloodtorch.core.BtError.UnsupportedOperation
+        .Floor | .Ceil | .Round | .Trunc => v
+        .Sign => if v > 0i64 { 1i64 } else if v < 0i64 { -1i64 } else { 0i64 }
+        .Square => v * v
+        .Exp | .Log | .Sqrt | .Sin | .Cos | .Tanh | .Reciprocal | .Log1p | .Expm1 | .Erf => fail bloodtorch.core.BtError.UnsupportedOperation
     }
 }
 
@@ -593,6 +618,13 @@ priv fn complex_unary(kind: UnaryKind, ar: f64, ai: f64) -> (f64, f64) fails { b
             let den = dr * dr + di * di
             (dr / den, -di / den)
         }
+        .Reciprocal => {
+            let den = ar * ar + ai * ai
+            (ar / den, -ai / den)
+        }
+        .Square => (ar * ar - ai * ai, 2.0 * ar * ai)
+        .Floor | .Ceil | .Round | .Trunc | .Sign | .Log1p | .Expm1 | .Erf =>
+            fail bloodtorch.core.BtError.UnsupportedOperation
     }
 }
 
@@ -600,68 +632,259 @@ pub fn Engine.neg(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Neg)?
+    e.dispatch_unary(.Neg, t)?
 }
 
 pub fn Engine.abs(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Abs)?
+    e.dispatch_unary(.Abs, t)?
 }
 
 pub fn Engine.exp(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Exp)?
+    e.dispatch_unary(.Exp, t)?
 }
 
 pub fn Engine.log(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Log)?
+    e.dispatch_unary(.Log, t)?
 }
 
 pub fn Engine.sqrt(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Sqrt)?
+    e.dispatch_unary(.Sqrt, t)?
 }
 
 pub fn Engine.sin(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Sin)?
+    e.dispatch_unary(.Sin, t)?
 }
 
 pub fn Engine.cos(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Cos)?
+    e.dispatch_unary(.Cos, t)?
 }
 
 pub fn Engine.tanh(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Tanh)?
+    e.dispatch_unary(.Tanh, t)?
 }
 
 pub fn Engine.relu(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Relu)?
+    e.dispatch_unary(.Relu, t)?
 }
 
 pub fn Engine.sigmoid(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    unary_op(mut e, t, .Sigmoid)?
+    e.dispatch_unary(.Sigmoid, t)?
+}
+
+
+pub fn Engine.floor(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Floor, t)?
+}
+
+pub fn Engine.ceil(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Ceil, t)?
+}
+
+pub fn Engine.round(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Round, t)?
+}
+
+pub fn Engine.trunc(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Trunc, t)?
+}
+
+pub fn Engine.sign(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Sign, t)?
+}
+
+pub fn Engine.reciprocal(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Reciprocal, t)?
+}
+
+pub fn Engine.square(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Square, t)?
+}
+
+pub fn Engine.log1p(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Log1p, t)?
+}
+
+pub fn Engine.expm1(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Expm1, t)?
+}
+
+pub fn Engine.erf(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_unary(.Erf, t)?
+}
+
+// ---- dispatch kernel handlers -------------------------------------------------
+
+priv fn binary_kind_of(op: bloodtorch.dispatch.OpId) -> Option<BinaryKind> {
+    match op {
+        .Add => .Some(.Add)
+        .Sub => .Some(.Sub)
+        .Mul => .Some(.Mul)
+        .Div => .Some(.Div)
+        .Pow => .Some(.Pow)
+        .Maximum => .Some(.Max)
+        .Minimum => .Some(.Min)
+        .FloorDivide => .Some(.FloorDiv)
+        .Remainder => .Some(.Remainder)
+        _ => .None
+    }
+}
+
+priv fn compare_kind_of(op: bloodtorch.dispatch.OpId) -> Option<CompareKind> {
+    match op {
+        .Eq => .Some(.Eq)
+        .Ne => .Some(.Ne)
+        .Lt => .Some(.Lt)
+        .Le => .Some(.Le)
+        .Gt => .Some(.Gt)
+        .Ge => .Some(.Ge)
+        _ => .None
+    }
+}
+
+priv fn unary_kind_of(op: bloodtorch.dispatch.OpId) -> Option<UnaryKind> {
+    match op {
+        .Neg => .Some(.Neg)
+        .Abs => .Some(.Abs)
+        .Exp => .Some(.Exp)
+        .Log => .Some(.Log)
+        .Sqrt => .Some(.Sqrt)
+        .Sin => .Some(.Sin)
+        .Cos => .Some(.Cos)
+        .Tanh => .Some(.Tanh)
+        .Relu => .Some(.Relu)
+        .Sigmoid => .Some(.Sigmoid)
+        .Floor => .Some(.Floor)
+        .Ceil => .Some(.Ceil)
+        .Round => .Some(.Round)
+        .Trunc => .Some(.Trunc)
+        .Sign => .Some(.Sign)
+        .Reciprocal => .Some(.Reciprocal)
+        .Square => .Some(.Square)
+        .Log1p => .Some(.Log1p)
+        .Expm1 => .Some(.Expm1)
+        .Erf => .Some(.Erf)
+        _ => .None
+    }
+}
+
+pub fn kernel_binary(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    move args: DispatchArgs,
+) -> Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError> {
+    match args {
+        .Binary(a, b) => {
+            let k = binary_kind_of(op)
+            match k {
+                .Some(kind) => try { binary_op(mut e, a, b, kind)? }
+                .None => .Err(bloodtorch.core.BtError.InvalidArgument)
+            }
+        }
+        _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+    }
+}
+
+pub fn kernel_compare(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    move args: DispatchArgs,
+) -> Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError> {
+    match args {
+        .Binary(a, b) => {
+            let k = compare_kind_of(op)
+            match k {
+                .Some(kind) => try { compare_op(mut e, a, b, kind)? }
+                .None => .Err(bloodtorch.core.BtError.InvalidArgument)
+            }
+        }
+        _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+    }
+}
+
+pub fn kernel_unary(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    move args: DispatchArgs,
+) -> Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError> {
+    match args {
+        .Unary(t) => {
+            let k = unary_kind_of(op)
+            match k {
+                .Some(kind) => try { unary_op(mut e, t, kind)? }
+                .None => .Err(bloodtorch.core.BtError.InvalidArgument)
+            }
+        }
+        _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+    }
+}
+
+/// Clamp every element into `[min_value, max_value]` (composed of dispatched maximum/minimum).
+pub fn Engine.clamp(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    min_value: f64,
+    max_value: f64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let sh: Vec<i64> = Vec.new()
+    let lo = e.full(sh.clone(), min_value, t.dtype, false)?
+    let hi = e.full(sh, max_value, t.dtype, false)?
+    let a = e.maximum(t, lo)?
+    e.minimum(a, hi)?
 }

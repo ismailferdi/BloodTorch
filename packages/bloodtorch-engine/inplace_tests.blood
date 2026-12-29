@@ -1,0 +1,41 @@
+namespace bloodtorch.engine
+
+test "inplace copy fill zero and version bump" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0], [3i64], .F64, false)?
+    let v0 = e.storage_version(a.storage)
+    e.fill_(a, 5.0)?
+    assert e.to_vec_f64(a)? == [5.0, 5.0, 5.0]
+    assert e.storage_version(a.storage) == v0 + 1u64
+    e.add_(a, a)?
+    assert e.to_vec_f64(a)? == [10.0, 10.0, 10.0]
+    let b = e.zeros([3i64], .F64, false)?
+    e.copy_(b, a)?
+    assert e.to_vec_f64(b)? == [10.0, 10.0, 10.0]
+    e.zero_(b)?
+    assert e.to_vec_f64(b)? == [0.0, 0.0, 0.0]
+}
+
+test "inplace through view aliases storage and bumps shared version" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, false)?
+    let row = e.select(a, 0i64, 1i64)?
+    let v0 = e.storage_version(a.storage)
+    e.fill_(row, 9.0)?
+    assert e.to_vec_f64(a)? == [1.0, 2.0, 9.0, 9.0]
+    assert e.storage_version(a.storage) == v0 + 1u64
+}
+
+test "inplace autograd guards and saved tensor modified" {
+    let e = Engine.new()
+    let x = e.tensor_f64([1.0, 2.0], [2i64], .F64, true)?
+    let one = e.ones([2i64], .F64, false)?
+    let blocked = try e.add_(x, one)
+    assert blocked.is_err()
+    let x2 = e.tensor_f64([1.0, 2.0], [2i64], .F64, true)?
+    let z = e.mul(x2, one)?
+    let w = e.mul(z, z)?
+    e.mul_(z, one)?
+    let bw = try { let s = e.sum(w)?; e.backward(s)?; true }
+    assert bw.is_err()
+}

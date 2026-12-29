@@ -6,6 +6,7 @@ namespace bloodtorch.engine
 /// Execution engine state.
 pub struct Engine {
     pub storages: Vec<bloodtorch.core.Storage>
+    pub storage_versions: Vec<u64>
     pub nodes: Vec<bloodtorch.autograd.GraphNode>
     pub grads: Map<u64, bloodtorch.tensor.Tensor>
     pub tensors: Map<u64, bloodtorch.tensor.Tensor>
@@ -14,12 +15,14 @@ pub struct Engine {
     pub rng_state: [u64; 4]
     pub rng_spare: f64
     pub rng_has_spare: bool
+    pub dispatch: bloodtorch.dispatch.KernelRegistry
 }
 
 pub fn Engine.new() -> Engine {
     let st: [u64; 4] = [0x9e3779b97f4a7c15u64, 0xbf58476d1ce4e5b9u64, 0x94d049bb133111ebu64, 0x2545f4914f6cdd1du64]
-    Engine {
+    let e = Engine {
         storages: Vec.new()
+        storage_versions: Vec.new()
         nodes: Vec.new()
         grads: Map.new()
         tensors: Map.new()
@@ -28,7 +31,10 @@ pub fn Engine.new() -> Engine {
         rng_state: st
         rng_spare: 0.0
         rng_has_spare: false
+        dispatch: bloodtorch.dispatch.KernelRegistry.new()
     }
+    e.register_builtin_kernels()
+    e
 }
 
 pub fn Engine.new_id(mut e: Engine) -> u64 {
@@ -40,6 +46,7 @@ pub fn Engine.new_id(mut e: Engine) -> u64 {
 pub fn Engine.push_storage(mut e: Engine, move storage: bloodtorch.core.Storage) -> u64 {
     let id = e.storages.len()
     e.storages.push(move storage)
+    e.storage_versions.push(0u64)
     id
 }
 
@@ -115,12 +122,34 @@ pub fn Engine.push_node(
     output_id: u64,
 ) -> u64 {
     let nid = e.nodes.len()
+    let versions: Vec<u64> = Vec.with_capacity<u64>(inputs.len())
+    for i in 0..inputs.len() {
+        let sid = inputs[i].storage
+        if sid < e.storage_versions.len() {
+            versions.push(e.storage_versions[sid])
+        } else {
+            versions.push(0u64)
+        }
+    }
     e.nodes.push(bloodtorch.autograd.GraphNode {
         output_id: output_id
         op: op
         inputs: inputs
+        saved_versions: versions
     })
     nid
+}
+
+/// Increment the version counter of a storage (called by in-place operations).
+pub fn Engine.bump_version(mut e: Engine, sid: u64) {
+    if sid < e.storage_versions.len() {
+        e.storage_versions[sid] += 1u64
+    }
+}
+
+/// Current version counter of a storage.
+pub fn Engine.storage_version(e: Engine, sid: u64) -> u64 {
+    if sid < e.storage_versions.len() { e.storage_versions[sid] } else { 0u64 }
 }
 
 fn validate_dtype(dtype: bloodtorch.core.DType) -> () fails { bloodtorch.core.BtError } {
@@ -132,7 +161,7 @@ fn validate_grad(dtype: bloodtorch.core.DType, requires_grad: bool) -> () fails 
 }
 
 /// Create a tensor from f64 values with an explicit shape and dtype.
-pub fn Engine.tensor_f64(
+priv fn Engine.tensor_f64_direct(
     mut e: Engine,
     values: [f64],
     shape: Vec<i64>,
@@ -153,7 +182,7 @@ pub fn Engine.tensor_f64(
 }
 
 /// Create a tensor from i64 values with an explicit shape and dtype.
-pub fn Engine.tensor_i64(
+priv fn Engine.tensor_i64_direct(
     mut e: Engine,
     values: [i64],
     shape: Vec<i64>,
@@ -174,7 +203,7 @@ pub fn Engine.tensor_i64(
 }
 
 /// Create a tensor from bool values with an explicit shape and dtype.
-pub fn Engine.tensor_bool(
+priv fn Engine.tensor_bool_direct(
     mut e: Engine,
     values: [bool],
     shape: Vec<i64>,
@@ -195,7 +224,7 @@ pub fn Engine.tensor_bool(
 }
 
 /// Create a tensor filled with `value`.
-pub fn Engine.full(
+priv fn Engine.full_direct(
     mut e: Engine,
     shape: Vec<i64>,
     value: f64,
@@ -214,26 +243,9 @@ pub fn Engine.full(
     e.tensor_from_bytes(move data, dtype, shape, requires_grad, bloodtorch.core.NO_GRAD_FN)
 }
 
-pub fn Engine.zeros(
-    mut e: Engine,
-    shape: Vec<i64>,
-    dtype: bloodtorch.core.DType,
-    requires_grad: bool,
-) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    e.full(shape, 0.0, dtype, requires_grad)?
-}
-
-pub fn Engine.ones(
-    mut e: Engine,
-    shape: Vec<i64>,
-    dtype: bloodtorch.core.DType,
-    requires_grad: bool,
-) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
-    e.full(shape, 1.0, dtype, requires_grad)?
-}
 
 /// Allocate a zero-filled tensor (deterministic stand-in for uninitialized `empty`).
-pub fn Engine.empty(
+priv fn Engine.empty_direct(
     mut e: Engine,
     shape: Vec<i64>,
     dtype: bloodtorch.core.DType,
@@ -272,7 +284,7 @@ pub fn Engine.ones_like(
 }
 
 /// Identity matrix of shape `[n, m]`.
-pub fn Engine.eye(
+priv fn Engine.eye_direct(
     mut e: Engine,
     n: u64,
     m: u64,
@@ -293,7 +305,7 @@ pub fn Engine.eye(
 }
 
 /// Evenly spaced values in `[start, end)` with `step`.
-pub fn Engine.arange(
+priv fn Engine.arange_direct(
     mut e: Engine,
     start: f64,
     end: f64,
@@ -320,7 +332,7 @@ pub fn Engine.arange(
 }
 
 /// `steps` evenly spaced values from `start` to `end` inclusive.
-pub fn Engine.linspace(
+priv fn Engine.linspace_direct(
     mut e: Engine,
     start: f64,
     end: f64,
@@ -346,7 +358,7 @@ pub fn Engine.linspace(
 }
 
 /// `base^(linspace(start, end, steps))`; default base is 10.
-pub fn Engine.logspace(
+priv fn Engine.logspace_direct(
     mut e: Engine,
     start: f64,
     end: f64,
@@ -723,4 +735,212 @@ pub fn Engine.attach_node(
     out2.grad_fn = nid
     e.tensors.insert(out2.id, out2.clone())
     out2
+}
+
+
+// ---- dispatching creation APIs ----------------------------------------------
+
+pub fn Engine.tensor_f64(
+    mut e: Engine,
+    values: [f64],
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateTensorF64, dtype, .Cpu, mode, .CreateF64 {
+        values: values.to_vec()
+        shape: shape.clone()
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.tensor_i64(
+    mut e: Engine,
+    values: [i64],
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateTensorI64, dtype, .Cpu, mode, .CreateI64 {
+        values: values.to_vec()
+        shape: shape.clone()
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.tensor_bool(
+    mut e: Engine,
+    values: [bool],
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateTensorBool, dtype, .Cpu, mode, .CreateBool {
+        values: values.to_vec()
+        shape: shape.clone()
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.full(
+    mut e: Engine,
+    shape: Vec<i64>,
+    value: f64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateFull, dtype, .Cpu, mode, .CreateFull {
+        shape: shape.clone()
+        value: value
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.zeros(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateZeros, dtype, .Cpu, mode, .CreateFull {
+        shape: shape.clone()
+        value: 0.0
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.ones(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateOnes, dtype, .Cpu, mode, .CreateFull {
+        shape: shape.clone()
+        value: 1.0
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.empty(
+    mut e: Engine,
+    shape: Vec<i64>,
+    dtype: bloodtorch.core.DType,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch(.CreateEmpty, dtype, .Cpu, .NoGrad, .CreateEmpty {
+        shape: shape.clone()
+        dtype: dtype
+    })?
+}
+
+pub fn Engine.eye(
+    mut e: Engine,
+    n: u64,
+    m: u64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateEye, dtype, .Cpu, mode, .CreateEye {
+        n: n
+        m: m
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.arange(
+    mut e: Engine,
+    start: f64,
+    end: f64,
+    step: f64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateArange, dtype, .Cpu, mode, .CreateArange {
+        start: start
+        end: end
+        step: step
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.linspace(
+    mut e: Engine,
+    start: f64,
+    end: f64,
+    steps: u64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateLinspace, dtype, .Cpu, mode, .CreateLinspace {
+        start: start
+        end: end
+        steps: steps
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn Engine.logspace(
+    mut e: Engine,
+    start: f64,
+    end: f64,
+    steps: u64,
+    base: f64,
+    dtype: bloodtorch.core.DType,
+    requires_grad: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let mode: bloodtorch.dispatch.AutogradMode = if requires_grad { .Grad } else { .NoGrad }
+    e.dispatch(.CreateLogspace, dtype, .Cpu, mode, .CreateLogspace {
+        start: start
+        end: end
+        steps: steps
+        base: base
+        dtype: dtype
+        requires_grad: requires_grad
+    })?
+}
+
+pub fn kernel_creation(
+    mut e: Engine,
+    _op: bloodtorch.dispatch.OpId,
+    move args: DispatchArgs,
+) -> Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError> {
+    match args {
+        .CreateF64 { values, shape, dtype, requires_grad } =>
+            try { e.tensor_f64_direct(values, shape, dtype, requires_grad)? }
+        .CreateI64 { values, shape, dtype, requires_grad } =>
+            try { e.tensor_i64_direct(values, shape, dtype, requires_grad)? }
+        .CreateBool { values, shape, dtype, requires_grad } =>
+            try { e.tensor_bool_direct(values, shape, dtype, requires_grad)? }
+        .CreateFull { shape, value, dtype, requires_grad } =>
+            try { e.full_direct(shape, value, dtype, requires_grad)? }
+        .CreateEmpty { shape, dtype } =>
+            try { e.empty_direct(shape, dtype)? }
+        .CreateEye { n, m, dtype, requires_grad } =>
+            try { e.eye_direct(n, m, dtype, requires_grad)? }
+        .CreateArange { start, end, step, dtype, requires_grad } =>
+            try { e.arange_direct(start, end, step, dtype, requires_grad)? }
+        .CreateLinspace { start, end, steps, dtype, requires_grad } =>
+            try { e.linspace_direct(start, end, steps, dtype, requires_grad)? }
+        .CreateLogspace { start, end, steps, base, dtype, requires_grad } =>
+            try { e.logspace_direct(start, end, steps, base, dtype, requires_grad)? }
+        _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+    }
 }

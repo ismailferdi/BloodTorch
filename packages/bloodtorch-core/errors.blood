@@ -24,5 +24,6 @@ pub enum BtError {
     RandomState,
     NotContiguous,
     GraphCycle,
+    SavedTensorModified,
     SerializationError,
 }

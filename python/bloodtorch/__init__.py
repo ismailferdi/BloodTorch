@@ -175,6 +175,50 @@ def sigmoid(a) -> Tensor:
     return _t(a)._unary("sigmoid")
 
 
+def floor(a) -> Tensor:
+    return _t(a)._unary("floor")
+
+
+def ceil(a) -> Tensor:
+    return _t(a)._unary("ceil")
+
+
+def round(a) -> Tensor:
+    return _t(a)._unary("round")
+
+
+def trunc(a) -> Tensor:
+    return _t(a)._unary("trunc")
+
+
+def sign(a) -> Tensor:
+    return _t(a)._unary("sign")
+
+
+def reciprocal(a) -> Tensor:
+    return _t(a)._unary("reciprocal")
+
+
+def square(a) -> Tensor:
+    return _t(a)._unary("square")
+
+
+def log1p(a) -> Tensor:
+    return _t(a)._unary("log1p")
+
+
+def expm1(a) -> Tensor:
+    return _t(a)._unary("expm1")
+
+
+def erf(a) -> Tensor:
+    return _t(a)._unary("erf")
+
+
+def clamp(a, min=None, max=None) -> Tensor:
+    return _t(a).clamp(min, max)
+
+
 def add(a, b, alpha=1) -> Tensor:
     return _t(a)._binary("add", b)
 
@@ -288,6 +332,22 @@ def mean(a, dim=None, keepdim: bool = False) -> Tensor:
 
 def prod(a) -> Tensor:
     return _t(a).prod()
+
+
+def argmax(a, dim=None, keepdim: bool = False) -> Tensor:
+    return _t(a).argmax(dim=dim, keepdim=keepdim)
+
+
+def argmin(a, dim=None, keepdim: bool = False) -> Tensor:
+    return _t(a).argmin(dim=dim, keepdim=keepdim)
+
+
+def all(a, dim=None, keepdim: bool = False) -> Tensor:
+    return _t(a).all(dim=dim, keepdim=keepdim)
+
+
+def any(a, dim=None, keepdim: bool = False) -> Tensor:
+    return _t(a).any(dim=dim, keepdim=keepdim)
 
 
 # no_grad etc. are exposed at top level like PyTorch

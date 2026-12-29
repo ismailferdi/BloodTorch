@@ -23,6 +23,16 @@ pub enum OpKind {
     Tanh,
     Relu,
     Sigmoid,
+    Floor,
+    Ceil,
+    Round,
+    Trunc,
+    Sign,
+    Reciprocal,
+    Square,
+    Log1p,
+    Expm1,
+    Erf,
     Sum { dims: Vec<u64>, keepdim: bool },
     Mean { dims: Vec<u64>, keepdim: bool },
     Matmul,
@@ -44,6 +54,8 @@ pub struct GraphNode {
     pub output_id: u64
     pub op: OpKind
     pub inputs: Vec<bloodtorch.tensor.Tensor>
+    /// Storage version of each saved input at node creation (in-place detection).
+    pub saved_versions: Vec<u64>
 }
 
 pub fn OpKind.name(op: OpKind) -> str {
@@ -67,6 +79,16 @@ pub fn OpKind.name(op: OpKind) -> str {
         .Tanh => "tanh"
         .Relu => "relu"
         .Sigmoid => "sigmoid"
+        .Floor => "floor"
+        .Ceil => "ceil"
+        .Round => "round"
+        .Trunc => "trunc"
+        .Sign => "sign"
+        .Reciprocal => "reciprocal"
+        .Square => "square"
+        .Log1p => "log1p"
+        .Expm1 => "expm1"
+        .Erf => "erf"
         .Sum { .. } => "sum"
         .Mean { .. } => "mean"
         .Matmul => "matmul"

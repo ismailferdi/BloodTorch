@@ -1,0 +1,56 @@
+namespace bloodtorch.engine
+
+test "dispatch registry registers builtin ops" {
+    let e = Engine.new()
+    let s_add = e.dispatch_slot(.Add, .F64, .Cpu, .NoGrad)
+    assert s_add is .Some(0u64)
+    let s_sum = e.dispatch_slot(.SumDim, .F64, .Cpu, .Grad)
+    assert s_sum is .Some(4u64)
+    let s_zero = e.dispatch_slot(.CreateZeros, .F32, .Cpu, .NoGrad)
+    assert s_zero is .Some(3u64)
+}
+
+test "dispatch key lookup prefers exact dtype and grad mode" {
+    let e = Engine.new()
+    let k_exact = bloodtorch.dispatch.KernelKey {
+        op: .Add
+        dtype: .Some(.F64)
+        device: .Cpu
+        grad: .Some(.NoGrad)
+    }
+    let _ = e.register_kernel(k_exact, 123u64)
+    assert e.dispatch_slot(.Add, .F64, .Cpu, .NoGrad) is .Some(123u64)
+    // dtype wildcard still uses builtin binary slot for other dtypes
+    assert e.dispatch_slot(.Add, .F32, .Cpu, .NoGrad) is .Some(0u64)
+    // grad-specific wildcard entry (score 1) loses to exact dtype+grad (score 3) for F64
+    let k_grad = bloodtorch.dispatch.KernelKey {
+        op: .Add
+        dtype: .None
+        device: .Cpu
+        grad: .Some(.Grad)
+    }
+    let _ = e.register_kernel(k_grad, 77u64)
+    assert e.dispatch_slot(.Add, .F64, .Cpu, .Grad) is .Some(77u64)
+    assert e.dispatch_slot(.Add, .F64, .Cpu, .NoGrad) is .Some(123u64)
+    assert e.dispatch_slot(.Add, .F32, .Cpu, .Grad) is .Some(77u64)
+    assert e.dispatch_slot(.Add, .F32, .Cpu, .NoGrad) is .Some(0u64)
+}
+
+test "creation elementwise and reductions execute through dispatch" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, true)?
+    let b = e.ones([2i64, 2i64], .F64, false)?
+    let c = e.add(a, b)?
+    assert e.to_vec_f64(c)? == [2.0, 3.0, 4.0, 5.0]
+    let s = e.sum(c)?
+    assert e.item(s)? == 14.0
+    e.backward(s)?
+    let g = e.grad(a) ?? e.zeros([1i64], .F64, false)?
+    assert e.to_vec_f64(g)? == [1.0, 1.0, 1.0, 1.0]
+    let z = e.zeros([2i64], .I64, false)?
+    assert e.to_vec_i64(z)? == [0i64, 0i64]
+    let r = e.arange(0.0, 3.0, 1.0, .F64, false)?
+    assert e.to_vec_f64(r)? == [0.0, 1.0, 2.0]
+    let l = e.linspace(0.0, 1.0, 3u64, .F64, false)?
+    assert e.to_vec_f64(l)? == [0.0, 0.5, 1.0]
+}

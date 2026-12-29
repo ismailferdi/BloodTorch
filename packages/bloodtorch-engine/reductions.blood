@@ -122,7 +122,7 @@ pub fn Engine.sum_norm_dims(
 priv fn wrap_add_i64(a: i64, b: i64) -> i64 { a + b }
 
 /// Sum along `dims` (negative indices allowed).
-pub fn Engine.sum_dim(
+priv fn Engine.sum_dim_direct(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
     dims: Vec<i64>,
@@ -206,7 +206,7 @@ pub fn Engine.mean_norm_dims(
 }
 
 /// Mean along `dims` (negative indices allowed).
-pub fn Engine.mean_dim(
+priv fn Engine.mean_dim_direct(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
     dims: Vec<i64>,
@@ -234,7 +234,7 @@ pub fn Engine.mean(
 }
 
 /// Product over all elements.
-pub fn Engine.prod(
+priv fn Engine.prod_direct(
     mut e: Engine,
     t: bloodtorch.tensor.Tensor,
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
@@ -275,3 +275,54 @@ pub fn Engine.prod(
 
 @overflow(wrap)
 priv fn wrap_mul_i64(a: i64, b: i64) -> i64 { a * b }
+
+
+/// Sum along `dims` (routed through the dispatch registry).
+pub fn Engine.sum_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<i64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_dim_reduce(.SumDim, t, dims, keepdim)?
+}
+
+/// Mean along `dims` (routed through the dispatch registry).
+pub fn Engine.mean_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dims: Vec<i64>,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_dim_reduce(.MeanDim, t, dims, keepdim)?
+}
+
+/// Product of all elements (routed through the dispatch registry).
+pub fn Engine.prod(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    e.dispatch_prod(t)?
+}
+
+pub fn kernel_reduce(
+    mut e: Engine,
+    op: bloodtorch.dispatch.OpId,
+    move args: DispatchArgs,
+) -> Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError> {
+    match op {
+        .SumDim => match args {
+            .DimReduce { tensor, dims, keepdim } => try { e.sum_dim_direct(tensor, dims, keepdim)? }
+            _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+        }
+        .MeanDim => match args {
+            .DimReduce { tensor, dims, keepdim } => try { e.mean_dim_direct(tensor, dims, keepdim)? }
+            _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+        }
+        .Prod => match args {
+            .Unary(t) => try { e.prod_direct(t)? }
+            _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+        }
+        _ => .Err(bloodtorch.core.BtError.InvalidArgument)
+    }
+}

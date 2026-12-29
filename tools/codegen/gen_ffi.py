@@ -84,6 +84,9 @@ for name, method in [
 for name, method in [
     ("neg", "neg"), ("abs", "abs"), ("exp", "exp"), ("log", "log"), ("sqrt", "sqrt"),
     ("sin", "sin"), ("cos", "cos"), ("tanh", "tanh"), ("relu", "relu"), ("sigmoid", "sigmoid"),
+    ("floor", "floor"), ("ceil", "ceil"), ("round", "round"), ("trunc", "trunc"),
+    ("sign", "sign"), ("reciprocal", "reciprocal"), ("square", "square"),
+    ("log1p", "log1p"), ("expm1", "expm1"), ("erf", "erf"),
 ]:
     out.append(unary(name, method))
 
@@ -230,5 +233,5 @@ pub fn bt_tensor_to_i64(handle: u64, a: u64, mut out: [i64]) -> i32 {
 }
 """)
 
-Path("ffi/ops.blood").write_text("\n".join(out))
+Path("packages/bloodtorch-ffi/ops.blood").write_text("\n".join(out))
 print(f"wrote ffi/ops.blood ({sum(len(x) for x in out)} bytes)")

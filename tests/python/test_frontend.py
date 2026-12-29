@@ -200,6 +200,32 @@ class TestAutograd(unittest.TestCase):
         y.backward()
         self.assertEqual(x.grad.tolist(), [8.0, 12.0])
 
+    def test_inplace_and_views(self):
+        a = bt.tensor([1.0, 2.0, 3.0], dtype=bt.float64)
+        a.add_(1.0)
+        self.assertEqual(a.tolist(), [2.0, 3.0, 4.0])
+        a.mul_(bt.tensor([2.0, 2.0, 2.0], dtype=bt.float64))
+        self.assertEqual(a.tolist(), [4.0, 6.0, 8.0])
+        v = a[0:2]
+        v.fill_(9.0)
+        self.assertEqual(a.tolist(), [9.0, 9.0, 8.0])
+        c = bt.zeros(2, 2, dtype=bt.float64)
+        c.copy_(bt.tensor([1.0, 2.0], dtype=bt.float64))
+        self.assertEqual(c.tolist(), [[1.0, 2.0], [1.0, 2.0]])
+        c.zero_()
+        self.assertEqual(c.tolist(), [[0.0, 0.0], [0.0, 0.0]])
+
+    def test_inplace_autograd_guards(self):
+        x = bt.tensor([1.0, 2.0], dtype=bt.float64, requires_grad=True)
+        with self.assertRaises(bt.BloodTorchError):
+            x.add_(1.0)
+        z = x * 2.0
+        w = z * z
+        z.mul_(3.0)  # bumps version of z's storage
+        with self.assertRaises(bt.BloodTorchError) as cm:
+            w.sum().backward()
+        self.assertEqual(cm.exception.code, -23)
+
     def test_finite_differences(self):
         def f(vals):
             t = bt.tensor(vals, dtype=bt.float64)

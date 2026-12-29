@@ -307,6 +307,55 @@ priv fn backward_node(
             let out: Vec<bloodtorch.tensor.Tensor> = [ga]
             out
         }
+        .Floor | .Ceil | .Round | .Trunc | .Sign => {
+            let a = node.inputs[0]
+            let ga = zeros_like_contig(mut e, a)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Reciprocal => {
+            let a = node.inputs[0]
+            let aa = e.mul(a, a)?
+            let denom = e.div(g, aa)?
+            let ga = e.neg(denom)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Square => {
+            let a = node.inputs[0]
+            let two = scalar_tensor(mut e, 2.0, a.dtype)?
+            let t2a = e.mul(two, a)?
+            let ga = e.mul(g, t2a)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Log1p => {
+            let a = node.inputs[0]
+            let one = scalar_tensor(mut e, 1.0, a.dtype)?
+            let den = e.add(one, a)?
+            let ga = e.div(g, den)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Expm1 => {
+            let a = node.inputs[0]
+            let ex = e.exp(a)?
+            let ga = e.mul(g, ex)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
+        .Erf => {
+            let a = node.inputs[0]
+            let c: f64 = 1.1283791670955126
+            let cc = scalar_tensor(mut e, c, a.dtype)?
+            let aa = e.mul(a, a)?
+            let naa = e.neg(aa)?
+            let ex = e.exp(naa)?
+            let factor = e.mul(cc, ex)?
+            let ga = e.mul(g, factor)?
+            let out: Vec<bloodtorch.tensor.Tensor> = [ga]
+            out
+        }
         .Sum { dims, keepdim } => {
             let a = node.inputs[0]
             let _ = keepdim
@@ -603,6 +652,16 @@ pub fn Engine.backward(
         idx -= 1u64
         let nid = order[idx]
         let node = e.nodes[nid].clone()
+        for k in 0..node.inputs.len() {
+            if k < node.saved_versions.len() {
+                let inp = node.inputs[k]
+                let ver = e.storage_version(inp.storage)
+                if ver != node.saved_versions[k] {
+                    e.grad_enabled = true
+                    fail bloodtorch.core.BtError.SavedTensorModified
+                }
+            }
+        }
         let g_opt = pending.get_cloned(node.output_id)
         if g_opt.is_none() { continue }
         let g = g_opt ?? e.zeros_like(output, false)?

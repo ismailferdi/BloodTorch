@@ -1,0 +1,143 @@
+/// Operator dispatch registry keyed by (op, dtype, device, autograd-mode).
+/// A registry entry may leave dtype and/or autograd-mode as wildcards; lookup prefers
+/// exact matches (dtype score 2, grad score 1). Kernel implementations live in the
+/// engine package and are referenced by slot index so future device backends can
+/// register kernels without touching frontend code.
+namespace bloodtorch.dispatch
+
+@derive(Copy, Eq, std.Show)
+pub enum OpId {
+    CreateTensorF64,
+    CreateTensorI64,
+    CreateTensorBool,
+    CreateFull,
+    CreateZeros,
+    CreateOnes,
+    CreateEmpty,
+    CreateEye,
+    CreateArange,
+    CreateLinspace,
+    CreateLogspace,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Pow,
+    Maximum,
+    Minimum,
+    FloorDivide,
+    Remainder,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Neg,
+    Abs,
+    Exp,
+    Log,
+    Sqrt,
+    Sin,
+    Cos,
+    Tanh,
+    Relu,
+    Sigmoid,
+    Floor,
+    Ceil,
+    Round,
+    Trunc,
+    Sign,
+    Reciprocal,
+    Square,
+    Log1p,
+    Expm1,
+    Erf,
+    SumDim,
+    MeanDim,
+    Prod,
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum AutogradMode { NoGrad, Grad }
+
+@derive(Copy, Eq, std.Show)
+pub struct KernelKey {
+    pub op: OpId
+    pub dtype: Option<bloodtorch.core.DType>
+    pub device: bloodtorch.core.Device
+    pub grad: Option<AutogradMode>
+}
+
+pub struct KernelEntry {
+    pub key: KernelKey
+    pub kernel_slot: u64
+}
+
+pub struct KernelRegistry {
+    pub entries: Vec<KernelEntry>
+}
+
+pub fn KernelRegistry.new() -> KernelRegistry {
+    KernelRegistry { entries: Vec.new() }
+}
+
+/// Register a key. Returns the entry index; duplicates are allowed (first best match wins).
+pub fn KernelRegistry.register(
+    mut r: KernelRegistry,
+    key: KernelKey,
+    kernel_slot: u64,
+) -> u64 {
+    let idx = r.entries.len()
+    r.entries.push(KernelEntry { key: key, kernel_slot: kernel_slot })
+    idx
+}
+
+pub fn KernelRegistry.len(r: KernelRegistry) -> u64 { r.entries.len() }
+
+priv fn key_matches(entry: KernelKey, query: KernelKey) -> Option<u64> {
+    if entry.op != query.op { return .None }
+    if entry.device != query.device { return .None }
+    let score: u64 = 0u64
+    let dtype_ok = match entry.dtype {
+        .None => true
+        .Some(d) => match query.dtype {
+            .None => false
+            .Some(qd) => d == qd
+        }
+    }
+    if !dtype_ok { return .None }
+    let grad_ok = match entry.grad {
+        .None => true
+        .Some(g) => match query.grad {
+            .None => false
+            .Some(qg) => g == qg
+        }
+    }
+    if !grad_ok { return .None }
+    let dtype_score: u64 = match entry.dtype { .Some(_) => 2u64, .None => 0u64 }
+    let grad_score: u64 = match entry.grad { .Some(_) => 1u64, .None => 0u64 }
+    .Some(score + dtype_score + grad_score)
+}
+
+/// Look up a kernel slot for `query`, preferring the most specific matching entry.
+pub fn KernelRegistry.lookup(r: KernelRegistry, query: KernelKey) -> Option<u64> {
+    let best_slot: u64 = 0u64
+    let best_score: i64 = -1i64
+    for entry in r.entries {
+        let m = key_matches(entry.key, query)
+        match m {
+            .Some(sc) => {
+                let sci = sc.to_i64()
+                if sci > best_score {
+                    best_score = sci
+                    best_slot = entry.kernel_slot
+                    // Need mutable found; locals are mutable by default
+                }
+            }
+            .None => {}
+        }
+        // track found via best_score sentinel: score >= 0 always
+    }
+    if best_score >= 0i64 { .Some(best_slot) } else { .None }
+}

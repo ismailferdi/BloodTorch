@@ -1,8 +1,10 @@
+// Blood toolchain 0.0.26 (#9278c48e, store vintage #33f2e756); skill snapshot v0.0.26
 Workspace {
     members: [
         "packages/bloodtorch-core",
         "packages/bloodtorch-tensor",
         "packages/bloodtorch-autograd",
+        "packages/bloodtorch-dispatch",
         "packages/bloodtorch-engine",
         "packages/bloodtorch-ffi",
         "packages/bloodtorch-app",

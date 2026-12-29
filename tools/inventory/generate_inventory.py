@@ -140,12 +140,17 @@ for n, ref in [
 for n in ["add", "sub", "mul", "div", "pow", "floor_divide", "remainder",
           "maximum", "minimum"]:
     add("torch", n, "differential-tested", DIFF + "test_binary")
-for n in ["neg", "abs", "exp", "log", "sqrt", "sin", "cos", "tanh", "relu", "sigmoid"]:
+for n in ["neg", "abs", "exp", "log", "sqrt", "sin", "cos", "tanh", "relu", "sigmoid",
+          "floor", "ceil", "round", "trunc", "sign", "reciprocal", "square",
+          "log1p", "expm1", "erf"]:
     add("torch", n, "differential-tested", DIFF + "test_unary")
 for n in ["eq", "ne", "lt", "le", "gt", "ge"]:
     add("torch", n, "differential-tested", DIFF + "test_comparisons")
 for n in ["sum", "mean", "prod"]:
     add("torch", n, "differential-tested", DIFF + "test_reductions")
+for n in ["argmax", "argmin", "all", "any"]:
+    add("torch", n, "differential-tested", DIFF + "test_extra_reductions")
+add("torch", "clamp", "differential-tested", DIFF + "test_clamp")
 for n in ["reshape", "transpose", "permute", "cat", "stack"]:
     add("torch", n, "differential-tested", DIFF + "test_views")
 for n in ["matmul", "mm", "bmm", "dot"]:
@@ -459,7 +464,7 @@ def main() -> int:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=[
+        writer = csv.DictWriter(fh, lineterminator="\n", fieldnames=[
             "module", "symbol", "kind", "tier", "cpu_supported", "deprecated",
             "status", "test_ref", "notes",
         ])

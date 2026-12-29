@@ -10,7 +10,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 
 | Tier | Total | not-researched | researched | designed | implemented | unit-tested | differential-tested | fully-validated | excluded | Done (implemented+) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 950 | 0 | 860 | 0 | 0 | 46 | 44 | 0 | 0 | 90 |
+| 1 | 950 | 0 | 845 | 0 | 0 | 46 | 59 | 0 | 0 | 105 |
 | 2 | 452 | 0 | 384 | 1 | 3 | 64 | 0 | 0 | 0 | 67 |
 | 3 | 411 | 0 | 411 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -18,7 +18,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 
 | Module | Total | Researched | Unit tested | Differential tested | Other done |
 |---|---|---|---|---|---|
-| torch | 979 | 886 | 49 | 44 | 0 |
+| torch | 979 | 871 | 49 | 59 | 0 |
 | torch.autograd | 35 | 29 | 6 | 0 | 0 |
 | torch.distributed | 102 | 102 | 0 | 0 | 0 |
 | torch.export | 28 | 28 | 0 | 0 | 0 |

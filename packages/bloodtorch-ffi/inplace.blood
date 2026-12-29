@@ -1,0 +1,95 @@
+/// C ABI exports for in-place tensor operations.
+namespace bloodtorch.ffi
+
+@export("bt_copy_")
+pub fn bt_copy_(handle: u64, dst: u64, src: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let td = e.must_tensor(dst)?
+            let ts = e.must_tensor(src)?
+            e.copy_(td, ts)?
+            true
+        }
+    })
+    match res {
+        .None => -30i32
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(err) => status_of(err)
+        }
+    }
+}
+
+@export("bt_fill_")
+pub fn bt_fill_(handle: u64, dst: u64, value: f64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let td = e.must_tensor(dst)?
+            e.fill_(td, value)?
+            true
+        }
+    })
+    match res {
+        .None => -30i32
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(err) => status_of(err)
+        }
+    }
+}
+
+@export("bt_zero_")
+pub fn bt_zero_(handle: u64, dst: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let td = e.must_tensor(dst)?
+            e.zero_(td)?
+            true
+        }
+    })
+    match res {
+        .None => -30i32
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(err) => status_of(err)
+        }
+    }
+}
+
+priv fn inplace_bin_status(handle: u64, dst: u64, src: u64, op: u8) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bool, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let td = e.must_tensor(dst)?
+            let ts = e.must_tensor(src)?
+            if op == 0u8 { e.add_(td, ts)? }
+            else if op == 1u8 { e.sub_(td, ts)? }
+            else if op == 2u8 { e.mul_(td, ts)? }
+            else if op == 3u8 { e.div_(td, ts)? }
+            else if op == 4u8 { e.pow_(td, ts)? }
+            else { fail bloodtorch.core.BtError.InvalidArgument }
+            true
+        }
+    })
+    match res {
+        .None => -30i32
+        .Some(r) => match r {
+            .Ok(_) => 0i32
+            .Err(err) => status_of(err)
+        }
+    }
+}
+
+@export("bt_add_")
+pub fn bt_add_(handle: u64, dst: u64, src: u64) -> i32 { inplace_bin_status(handle, dst, src, 0u8) }
+
+@export("bt_sub_")
+pub fn bt_sub_(handle: u64, dst: u64, src: u64) -> i32 { inplace_bin_status(handle, dst, src, 1u8) }
+
+@export("bt_mul_")
+pub fn bt_mul_(handle: u64, dst: u64, src: u64) -> i32 { inplace_bin_status(handle, dst, src, 2u8) }
+
+@export("bt_div_")
+pub fn bt_div_(handle: u64, dst: u64, src: u64) -> i32 { inplace_bin_status(handle, dst, src, 3u8) }
+
+@export("bt_pow_")
+pub fn bt_pow_(handle: u64, dst: u64, src: u64) -> i32 { inplace_bin_status(handle, dst, src, 4u8) }

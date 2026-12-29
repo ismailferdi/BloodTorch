@@ -1,0 +1,137 @@
+/// In-place tensor operations with PyTorch-style autograd guards and storage version bumps.
+namespace bloodtorch.engine
+
+priv fn check_inplace_target(dst: bloodtorch.tensor.Tensor) -> () fails { bloodtorch.core.BtError } {
+    if dst.requires_grad && dst.grad_fn == bloodtorch.core.NO_GRAD_FN {
+        fail bloodtorch.core.BtError.AutogradNotApplicable
+    }
+}
+
+priv fn copy_elem_scalar(
+    mut e: Engine,
+    src: bloodtorch.tensor.Tensor,
+    src_elem: i64,
+    dst: bloodtorch.tensor.Tensor,
+    dst_linear: u64,
+) -> () fails { bloodtorch.core.BtError } {
+    if dst.dtype.is_complex() {
+        let (re, im) = e.read_complex_elem(src, src_elem)?
+        e.write_complex(dst, dst_linear, re, im)?
+    } else if dst.dtype.is_floating() {
+        let v = e.read_f64_elem(src, src_elem)?
+        e.write_f64(dst, dst_linear, v)?
+    } else if dst.dtype == .Bool {
+        let b = e.read_bool_elem(src, src_elem)?
+        e.write_i64(dst, dst_linear, if b { 1i64 } else { 0i64 })?
+    } else {
+        let v = e.read_i64_elem(src, src_elem)?
+        e.write_i64(dst, dst_linear, v)?
+    }
+}
+
+/// Copy `src` into `dst` in place (broadcasting `src` to `dst`'s shape).
+pub fn Engine.copy_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    src: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    check_inplace_target(dst)?
+    if dst.device != src.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    if dst.dtype.is_quantized() || src.dtype.is_quantized() { fail bloodtorch.core.BtError.UnsupportedDType }
+    let bs = bloodtorch.core.broadcast_shapes(src.shape.clone(), dst.shape.clone())?
+    if !bloodtorch.core.shapes_equal(bs, dst.shape.clone()) {
+        fail bloodtorch.core.BtError.BroadcastIncompatible
+    }
+    let eff_strides = bloodtorch.core.broadcast_strides(src.shape.clone(), src.strides.clone(), dst.shape.clone())?
+    let n = dst.numel()
+    for i in 0..n {
+        let src_off = src.storage_offset + bloodtorch.core.storage_index(dst.shape, eff_strides, i)
+        copy_elem_scalar(mut e, src, src_off, dst, i)?
+    }
+    e.bump_version(dst.storage)
+}
+
+
+/// Fill every logical element of `dst` with `value` in place.
+pub fn Engine.fill_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    value: f64,
+) -> () fails { bloodtorch.core.BtError } {
+    check_inplace_target(dst)?
+    if dst.dtype.is_quantized() { fail bloodtorch.core.BtError.UnsupportedDType }
+    let n = dst.numel()
+    if dst.dtype.is_complex() {
+        let es = dst.dtype.element_size()
+        for i in 0..n { e.write_complex(dst, i, value, 0.0)? }
+        let _ = es
+    } else {
+        for i in 0..n { e.write_f64(dst, i, value)? }
+    }
+    e.bump_version(dst.storage)
+}
+
+pub fn Engine.zero_(mut e: Engine, dst: bloodtorch.tensor.Tensor) -> () fails { bloodtorch.core.BtError } {
+    e.fill_(dst, 0.0)?
+}
+
+/// Shared driver for in-place arithmetic ops (add_, sub_, mul_, div_, pow_).
+priv fn inplace_binary(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    other: bloodtorch.tensor.Tensor,
+    op: bloodtorch.dispatch.OpId,
+) -> () fails { bloodtorch.core.BtError } {
+    check_inplace_target(dst)?
+    if dst.device != other.device { fail bloodtorch.core.BtError.DeviceMismatch }
+    let old = e.grad_enabled
+    e.grad_enabled = false
+    let r = try {
+        let tmp = e.dispatch_binary(op, dst, other)?
+        if tmp.dtype != dst.dtype { fail bloodtorch.core.BtError.InvalidDTypeConversion }
+        e.copy_(dst, tmp)?
+        true
+    }
+    e.grad_enabled = old
+    let _ = r?
+}
+
+pub fn Engine.add_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    other: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    inplace_binary(mut e, dst, other, .Add)?
+}
+
+pub fn Engine.sub_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    other: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    inplace_binary(mut e, dst, other, .Sub)?
+}
+
+pub fn Engine.mul_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    other: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    inplace_binary(mut e, dst, other, .Mul)?
+}
+
+pub fn Engine.div_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    other: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    inplace_binary(mut e, dst, other, .Div)?
+}
+
+pub fn Engine.pow_(
+    mut e: Engine,
+    dst: bloodtorch.tensor.Tensor,
+    other: bloodtorch.tensor.Tensor,
+) -> () fails { bloodtorch.core.BtError } {
+    inplace_binary(mut e, dst, other, .Pow)?
+}

@@ -620,6 +620,43 @@ class Tensor:
     def sigmoid(self) -> "Tensor":
         return self._unary("sigmoid")
 
+    def floor(self) -> "Tensor":
+        return self._unary("floor")
+
+    def ceil(self) -> "Tensor":
+        return self._unary("ceil")
+
+    def round(self) -> "Tensor":
+        return self._unary("round")
+
+    def trunc(self) -> "Tensor":
+        return self._unary("trunc")
+
+    def sign(self) -> "Tensor":
+        return self._unary("sign")
+
+    def reciprocal(self) -> "Tensor":
+        return self._unary("reciprocal")
+
+    def square(self) -> "Tensor":
+        return self._unary("square")
+
+    def log1p(self) -> "Tensor":
+        return self._unary("log1p")
+
+    def expm1(self) -> "Tensor":
+        return self._unary("expm1")
+
+    def erf(self) -> "Tensor":
+        return self._unary("erf")
+
+    def clamp(self, min=None, max=None) -> "Tensor":
+        if min is None:
+            min = float("-inf")
+        if max is None:
+            max = float("inf")
+        return Tensor._wrap(self._engine, _n.clamp(self._engine, self._id, float(min), float(max)))
+
     def matmul(self, other) -> "Tensor":
         return self._binary("matmul", other)
 
@@ -689,10 +726,62 @@ class Tensor:
     def mean(self, dim=None, keepdim: bool = False) -> "Tensor":
         return self._reduce("mean", "mean_dim", dim, keepdim)
 
+    def argmax(self, dim=None, keepdim: bool = False) -> "Tensor":
+        return Tensor._wrap(self._engine, _n.extra_reduce("bt_argmax", self._engine, self._id, dim, keepdim))
+
+    def argmin(self, dim=None, keepdim: bool = False) -> "Tensor":
+        return Tensor._wrap(self._engine, _n.extra_reduce("bt_argmin", self._engine, self._id, dim, keepdim))
+
+    def all(self, dim=None, keepdim: bool = False) -> "Tensor":
+        return Tensor._wrap(self._engine, _n.extra_reduce("bt_all", self._engine, self._id, dim, keepdim))
+
+    def any(self, dim=None, keepdim: bool = False) -> "Tensor":
+        return Tensor._wrap(self._engine, _n.extra_reduce("bt_any", self._engine, self._id, dim, keepdim))
+
     def prod(self, dim=None, keepdim: bool = False) -> "Tensor":
         if dim is not None:
             raise NotImplementedError("prod(dim=...) is not implemented yet")
         return self._unary("prod")
+
+    # ---- in-place operations -------------------------------------
+    def copy_(self, src, non_blocking: bool = False) -> "Tensor":
+        _ = non_blocking
+        if not isinstance(src, Tensor):
+            src = self._scalar_tensor(src)
+        _n.copy_(self._engine, self._id, src._id)
+        return self
+
+    def fill_(self, value) -> "Tensor":
+        _n.fill_(self._engine, self._id, float(value))
+        return self
+
+    def zero_(self) -> "Tensor":
+        _n.zero_(self._engine, self._id)
+        return self
+
+    def _inplace_binary(self, name: str, other) -> "Tensor":
+        _, rhs = self._pair(other)
+        _n.inplace_binary(name, self._engine, self._id, rhs._id)
+        return self
+
+    def add_(self, other, alpha: int | float = 1) -> "Tensor":
+        if alpha == 1:
+            return self._inplace_binary("add", other)
+        return self._inplace_binary("add", other * alpha)
+
+    def sub_(self, other, alpha: int | float = 1) -> "Tensor":
+        if alpha == 1:
+            return self._inplace_binary("sub", other)
+        return self._inplace_binary("sub", other * alpha)
+
+    def mul_(self, other) -> "Tensor":
+        return self._inplace_binary("mul", other)
+
+    def div_(self, other) -> "Tensor":
+        return self._inplace_binary("div", other)
+
+    def pow_(self, exponent) -> "Tensor":
+        return self._inplace_binary("pow", exponent)
 
     def backward(self, gradient=None, retain_graph=None, create_graph: bool = False) -> None:
         if gradient is not None:

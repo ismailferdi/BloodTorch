@@ -180,10 +180,18 @@ def test_binary():
 
 def test_unary():
     xs = [-2.5, -1.0, -0.2, 0.0, 0.3, 1.0, 2.5]
-    for op in ["neg", "abs", "exp", "log", "sqrt", "sin", "cos", "tanh", "relu", "sigmoid"]:
+    for op in ["neg", "abs", "exp", "log", "sqrt", "sin", "cos", "tanh", "relu", "sigmoid",
+               "floor", "ceil", "round", "trunc", "sign", "reciprocal", "square",
+               "log1p", "expm1", "erf"]:
         def run_u(op=op):
-            vals = [abs(x) + 0.1 for x in xs] if op in ("log", "sqrt") else xs
-            compare_tensor(f"unary_{op}_{'f64' if op == 'log' else 'f64'}",
+            vals = list(xs)
+            if op in ("log", "sqrt"):
+                vals = [abs(x) + 0.1 for x in xs]
+            if op in ("log1p",):
+                vals = [x + 0.5 for x in xs]  # > -1
+            if op == "reciprocal":
+                vals = [x if x != 0.0 else 1.5 for x in xs]
+            compare_tensor(f"unary_{op}_f64",
                            getattr(bt, op)(bt.tensor(vals, dtype=bt.float64)),
                            getattr(torch, op)(torch.tensor(vals, dtype=torch.float64)),
                            rtol=1e-9, atol=1e-12)
@@ -218,6 +226,41 @@ def test_reductions():
                    torch.tensor([1, 2, 3], dtype=torch.int64).sum(), rtol=0, atol=0)
     compare_tensor("sum_bool", bt.tensor([True, False, True, True]).sum(),
                    torch.tensor([True, False, True, True]).sum(), rtol=0, atol=0)
+
+
+def test_extra_reductions():
+    vals = [[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]
+    iv = [[1, 5, 3], [4, 2, 6]]
+    for name in ["argmax", "argmin"]:
+        run(f"{name}_all", lambda name=name: compare_tensor(
+            f"{name}_all",
+            getattr(bt, name)(bt.tensor(vals, dtype=bt.float64)),
+            getattr(torch, name)(torch.tensor(vals, dtype=torch.float64)), rtol=0, atol=0))
+        run(f"{name}_dim0", lambda name=name: compare_tensor(
+            f"{name}_dim0",
+            getattr(bt, name)(bt.tensor(vals, dtype=bt.float64), dim=0),
+            getattr(torch, name)(torch.tensor(vals, dtype=torch.float64), dim=0), rtol=0, atol=0))
+        run(f"{name}_dim1_keep", lambda name=name: compare_tensor(
+            f"{name}_dim1_keep",
+            getattr(bt, name)(bt.tensor(iv, dtype=bt.int64), dim=1, keepdim=True),
+            getattr(torch, name)(torch.tensor(iv, dtype=torch.int64), dim=1, keepdim=True), rtol=0, atol=0))
+    bv = [[True, False, True], [True, True, True]]
+    for name in ["all", "any"]:
+        run(f"{name}_all", lambda name=name: compare_tensor(
+            f"{name}_all", getattr(bt, name)(bt.tensor(bv)), getattr(torch, name)(torch.tensor(bv)), rtol=0, atol=0))
+        run(f"{name}_dim1", lambda name=name: compare_tensor(
+            f"{name}_dim1", getattr(bt, name)(bt.tensor(bv), dim=1),
+            getattr(torch, name)(torch.tensor(bv), dim=1), rtol=0, atol=0))
+        run(f"{name}_dim0_keep", lambda name=name: compare_tensor(
+            f"{name}_dim0_keep", getattr(bt, name)(bt.tensor(bv), dim=0, keepdim=True),
+            getattr(torch, name)(torch.tensor(bv), dim=0, keepdim=True), rtol=0, atol=0))
+    # float truthiness for all/any
+    run("all_float", lambda: compare_tensor(
+        "all_float", bt.all(bt.tensor([[0.0, 1.0], [0.0, 0.0]])),
+        torch.all(torch.tensor([[0.0, 1.0], [0.0, 0.0]])), rtol=0, atol=0))
+    run("any_float", lambda: compare_tensor(
+        "any_float", bt.any(bt.tensor([[0.0, 1.0], [0.0, 0.0]]), dim=1),
+        torch.any(torch.tensor([[0.0, 1.0], [0.0, 0.0]]), dim=1), rtol=0, atol=0))
 
 
 def test_views():
@@ -329,6 +372,18 @@ def test_autograd():
     run("grad_cat", lambda: bgrad(
         lambda x: bt.cat([x, x * 2.0], 0), lambda x: torch.cat([x, x * 2.0], 0),
         [1.0, 2.0], bt.float64, torch.float64, 1e-9, "grad_cat"))
+    run("grad_extended_unary", lambda: bgrad(
+        lambda x: (bt.square(x) + bt.reciprocal(x) + bt.log1p(x) + bt.expm1(x) + bt.erf(x)),
+        lambda x: (torch.square(x) + torch.reciprocal(x) + torch.log1p(x) + torch.expm1(x) + torch.erf(x)),
+        [0.7, 1.2, 2.3], bt.float64, torch.float64, 1e-9, "grad_ext_unary"))
+    run("grad_clamp", lambda: bgrad(
+        lambda x: bt.clamp(x, -1.0, 1.5),
+        lambda x: torch.clamp(x, -1.0, 1.5),
+        [-2.0, 0.5, 2.0], bt.float64, torch.float64, 1e-9, "grad_clamp"))
+    run("grad_floor_sign_zero", lambda: bgrad(
+        lambda x: bt.floor(x) + bt.sign(x),
+        lambda x: torch.floor(x) + torch.sign(x),
+        [-1.3, 0.0, 2.7], bt.float64, torch.float64, 1e-9, "grad_floor_sign"))
     run("grad_unsqueeze_permute", lambda: bgrad(
         lambda x: x.reshape(2, 2).t().unsqueeze(0), lambda x: x.reshape(2, 2).t().unsqueeze(0),
         [1.0, 2.0, 3.0, 4.0], bt.float64, torch.float64, 1e-9, "grad_perm"))
@@ -370,6 +425,19 @@ def test_comparisons():
         rtol=0, atol=0))
 
 
+def test_clamp():
+    vals = [-3.0, -1.0, 0.0, 1.0, 3.0]
+    run("clamp_f64", lambda: compare_tensor(
+        "clamp_f64",
+        bt.clamp(bt.tensor(vals, dtype=bt.float64), -1.5, 2.0),
+        torch.clamp(torch.tensor(vals, dtype=torch.float64), -1.5, 2.0),
+        rtol=0, atol=0))
+    run("clamp_min_only", lambda: compare_tensor(
+        "clamp_min_only",
+        bt.tensor(vals, dtype=bt.float64).clamp(min=0.0),
+        torch.tensor(vals, dtype=torch.float64).clamp(min=0.0), rtol=0, atol=0))
+
+
 def test_error_paths():
     # Shape mismatch / invalid reshape / invalid dim / non-differentiable errors.
     e = bt.zeros(2, 3)
@@ -395,7 +463,9 @@ def test_error_paths():
 
 def main():
     for fn in [test_promotion, test_creation, test_binary, test_unary, test_reductions,
-               test_views, test_matmul, test_autograd, test_comparisons, test_error_paths]:
+               test_extra_reductions, test_views, test_matmul, test_autograd,
+               test_comparisons, test_clamp,
+               test_error_paths]:
         fn()
     print(f"differential checks: {CHECKS}, failures: {len(FAILURES)}")
     for f in FAILURES[:40]:

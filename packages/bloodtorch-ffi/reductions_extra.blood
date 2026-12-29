@@ -1,0 +1,46 @@
+/// C ABI exports for argmax/argmin/all/any.
+namespace bloodtorch.ffi
+
+@export("bt_argmax")
+pub fn bt_argmax(handle: u64, a: u64, dim: i64, use_dim: bool, keepdim: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            if use_dim { e.argmax_dim(ta, dim, keepdim)? } else { e.argmax_all(ta)? }
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_argmin")
+pub fn bt_argmin(handle: u64, a: u64, dim: i64, use_dim: bool, keepdim: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            if use_dim { e.argmin_dim(ta, dim, keepdim)? } else { e.argmin_all(ta)? }
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_all")
+pub fn bt_all(handle: u64, a: u64, dim: i64, use_dim: bool, keepdim: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            if use_dim { e.all_dim(ta, dim, keepdim)? } else { e.all_all(ta)? }
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_any")
+pub fn bt_any(handle: u64, a: u64, dim: i64, use_dim: bool, keepdim: bool, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            if use_dim { e.any_dim(ta, dim, keepdim)? } else { e.any_all(ta)? }
+        }
+    })
+    result_status(res, mut out)
+}

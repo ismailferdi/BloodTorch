@@ -27,6 +27,7 @@ pub fn status_of(err: bloodtorch.core.BtError) -> i32 {
         .RandomState => -19
         .NotContiguous => -20
         .GraphCycle => -21
+        .SavedTensorModified => -23
         .SerializationError => -22
     }
 }
@@ -420,3 +421,15 @@ pub fn bt_tensor_item_f64(handle: u64, a: u64, mut out: f64) -> i32 {
 
 @export("bt_test")
 pub fn bt_test(x: i64) -> i64 { x + 1i64 }
+
+
+@export("bt_clamp")
+pub fn bt_clamp(handle: u64, a: u64, min_value: f64, max_value: f64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.clamp(ta, min_value, max_value)?
+        }
+    })
+    result_status(res, mut out)
+}

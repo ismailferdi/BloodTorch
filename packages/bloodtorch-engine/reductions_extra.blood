@@ -1,0 +1,238 @@
+/// Additional non-differentiable reductions: argmax, argmin, all, any.
+namespace bloodtorch.engine
+
+priv fn compare_gt(a: f64, b: f64) -> bool { a > b }
+priv fn compare_lt(a: f64, b: f64) -> bool { a < b }
+priv fn compare_i64_gt(a: i64, b: i64) -> bool { a > b }
+priv fn compare_i64_lt(a: i64, b: i64) -> bool { a < b }
+
+priv fn arg_reduce_all(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    is_max: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let n = t.numel()
+    if n == 0u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let use_float = t.dtype.is_floating() || t.dtype.is_complex()
+    let best_i: u64 = 0u64
+    if use_float {
+        let first = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, 0u64)
+        let best_v: f64 = e.read_f64_elem(t, first)?
+        for i in 1..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = e.read_f64_elem(t, elem)?
+            if is_max {
+                if compare_gt(v, best_v) { best_v = v; best_i = i }
+            } else {
+                if compare_lt(v, best_v) { best_v = v; best_i = i }
+            }
+        }
+    } else {
+        let first = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, 0u64)
+        let best_v: i64 = e.read_i64_elem(t, first)?
+        for i in 1..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = e.read_i64_elem(t, elem)?
+            if is_max {
+                if compare_i64_gt(v, best_v) { best_v = v; best_i = i }
+            } else {
+                if compare_i64_lt(v, best_v) { best_v = v; best_i = i }
+            }
+        }
+    }
+    let data = Vec.filled<u8>(8u64, 0u8)
+    bloodtorch.core.store_scalar_i64(mut data, 0u64, .I64, best_i.to_i64())?
+    let shape: Vec<i64> = Vec.new()
+    e.tensor_from_bytes(move data, .I64, shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+pub fn Engine.argmax_all(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    arg_reduce_all(mut e, t, true)?
+}
+
+pub fn Engine.argmin_all(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    arg_reduce_all(mut e, t, false)?
+}
+
+priv fn arg_reduce_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    keepdim: bool,
+    is_max: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let d = bloodtorch.core.normalize_dim(dim, t.rank())?
+    let dim_size = t.shape[d]
+    if dim_size == 0i64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let keep_shape = t.shape.clone()
+    keep_shape[d] = 1i64
+    let out_shape: Vec<i64> = Vec.new()
+    for k in 0..t.rank() {
+        if k == d {
+            if keepdim { out_shape.push(1i64) }
+        } else {
+            out_shape.push(t.shape[k])
+        }
+    }
+    let out_numel = bloodtorch.core.numel(keep_shape)
+    let data = Vec.filled<u8>(out_numel * 8u64, 0u8)
+    let use_float = t.dtype.is_floating() || t.dtype.is_complex()
+    let ndim = t.rank()
+    for oi in 0..out_numel {
+        // decompose oi over keep_shape (same rank as input) to get base element offset
+        let rem = oi
+        let base: i64 = 0i64
+        let k = ndim
+        while k > 0u64 {
+            k -= 1u64
+            let sz = keep_shape[k].to_u64()
+            if sz == 0u64 { continue }
+            let coord = rem % sz
+            rem /= sz
+            base += coord.to_i64() * t.strides[k]
+        }
+        let base_elem = t.storage_offset + base
+        let best_k: u64 = 0u64
+        if use_float {
+            let best_v: f64 = e.read_f64_elem(t, base_elem)?
+            for j in 1..dim_size.to_u64() {
+                let elem = base_elem + j.to_i64() * t.strides[d]
+                let v = e.read_f64_elem(t, elem)?
+                if is_max {
+                    if compare_gt(v, best_v) { best_v = v; best_k = j }
+                } else {
+                    if compare_lt(v, best_v) { best_v = v; best_k = j }
+                }
+            }
+        } else {
+            let best_v: i64 = e.read_i64_elem(t, base_elem)?
+            for j in 1..dim_size.to_u64() {
+                let elem = base_elem + j.to_i64() * t.strides[d]
+                let v = e.read_i64_elem(t, elem)?
+                if is_max {
+                    if compare_i64_gt(v, best_v) { best_v = v; best_k = j }
+                } else {
+                    if compare_i64_lt(v, best_v) { best_v = v; best_k = j }
+                }
+            }
+        }
+        bloodtorch.core.store_scalar_i64(mut data, oi * 8u64, .I64, best_k.to_i64())?
+    }
+    e.tensor_from_bytes(move data, .I64, out_shape, false, bloodtorch.core.NO_GRAD_FN)
+}
+
+pub fn Engine.argmax_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    arg_reduce_dim(mut e, t, dim, keepdim, true)?
+}
+
+pub fn Engine.argmin_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    arg_reduce_dim(mut e, t, dim, keepdim, false)?
+}
+
+priv fn bool_reduce_all_collect(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: Option<i64>,
+    keepdim: bool,
+    is_any: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let n = t.numel()
+    if dim is .None {
+        let init: bool = !is_any
+        for i in 0..n {
+            let elem = t.storage_offset + bloodtorch.core.storage_index(t.shape, t.strides, i)
+            let v = e.read_bool_elem(t, elem)?
+            if is_any { if v { init = true } } else { if !v { init = false } }
+        }
+        let data = Vec.filled<u8>(1u64, 0u8)
+        bloodtorch.core.store_bool(mut data, 0u64, init)
+        let shape: Vec<i64> = Vec.new()
+        e.tensor_from_bytes(move data, .Bool, shape, false, bloodtorch.core.NO_GRAD_FN)
+    } else {
+        let d = match dim { .Some(v) => bloodtorch.core.normalize_dim(v, t.rank())?, .None => 0u64 }
+        let dim_size = t.shape[d]
+        let keep_shape = t.shape.clone()
+        keep_shape[d] = 1i64
+        let out_shape: Vec<i64> = Vec.new()
+        for k in 0..t.rank() {
+            if k == d {
+                if keepdim { out_shape.push(1i64) }
+            } else {
+                out_shape.push(t.shape[k])
+            }
+        }
+        let out_numel = bloodtorch.core.numel(keep_shape)
+        let data = Vec.filled<u8>(out_numel, 0u8)
+        let ndim = t.rank()
+        for oi in 0..out_numel {
+            let rem = oi
+            let base: i64 = 0i64
+            let k = ndim
+            while k > 0u64 {
+                k -= 1u64
+                let sz = keep_shape[k].to_u64()
+                if sz == 0u64 { continue }
+                let coord = rem % sz
+                rem /= sz
+                base += coord.to_i64() * t.strides[k]
+            }
+            let base_elem = t.storage_offset + base
+            let acc: bool = !is_any
+            for j in 0..dim_size.to_u64() {
+                let elem = base_elem + j.to_i64() * t.strides[d]
+                let v = e.read_bool_elem(t, elem)?
+                if is_any { if v { acc = true } } else { if !v { acc = false } }
+            }
+            bloodtorch.core.store_bool(mut data, oi, acc)
+        }
+        e.tensor_from_bytes(move data, .Bool, out_shape, false, bloodtorch.core.NO_GRAD_FN)
+    }
+}
+
+pub fn Engine.all_all(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    bool_reduce_all_collect(mut e, t, .None, false, false)?
+}
+
+pub fn Engine.any_all(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    bool_reduce_all_collect(mut e, t, .None, false, true)?
+}
+
+pub fn Engine.all_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    bool_reduce_all_collect(mut e, t, .Some(dim), keepdim, false)?
+}
+
+pub fn Engine.any_dim(
+    mut e: Engine,
+    t: bloodtorch.tensor.Tensor,
+    dim: i64,
+    keepdim: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    bool_reduce_all_collect(mut e, t, .Some(dim), keepdim, true)?
+}

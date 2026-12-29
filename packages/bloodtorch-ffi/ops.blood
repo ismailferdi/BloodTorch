@@ -292,6 +292,116 @@ pub fn bt_sigmoid(handle: u64, a: u64, mut out: u64) -> i32 {
     result_status(res, mut out)
 }
 
+@export("bt_floor")
+pub fn bt_floor(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.floor(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_ceil")
+pub fn bt_ceil(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.ceil(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_round")
+pub fn bt_round(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.round(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_trunc")
+pub fn bt_trunc(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.trunc(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_sign")
+pub fn bt_sign(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.sign(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_reciprocal")
+pub fn bt_reciprocal(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.reciprocal(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_square")
+pub fn bt_square(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.square(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_log1p")
+pub fn bt_log1p(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.log1p(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_expm1")
+pub fn bt_expm1(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.expm1(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
+@export("bt_erf")
+pub fn bt_erf(handle: u64, a: u64, mut out: u64) -> i32 {
+    let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {
+        try {
+            let ta = e.must_tensor(a)?
+            e.erf(ta)?
+        }
+    })
+    result_status(res, mut out)
+}
+
 @export("bt_sum")
 pub fn bt_sum(handle: u64, a: u64, mut out: u64) -> i32 {
     let res = std.hot.try_with_box_mut<bloodtorch.engine.Engine, Result<bloodtorch.tensor.Tensor, bloodtorch.core.BtError>>(handle, |mut e| {

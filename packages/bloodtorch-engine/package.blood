@@ -5,5 +5,6 @@ Package {
         Dep { name: "bloodtorch.core", source: .Path { path: "../bloodtorch-core" } }
         Dep { name: "bloodtorch.tensor", source: .Path { path: "../bloodtorch-tensor" } }
         Dep { name: "bloodtorch.autograd", source: .Path { path: "../bloodtorch-autograd" } }
+        Dep { name: "bloodtorch.dispatch", source: .Path { path: "../bloodtorch-dispatch" } }
     ]
 }

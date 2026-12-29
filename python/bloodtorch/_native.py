@@ -52,6 +52,7 @@ _ERROR_MESSAGES = {
     -20: ("NotContiguous", "tensor must be contiguous"),
     -21: ("GraphCycle", "autograd graph contains a cycle"),
     -22: ("SerializationError", "serialization failed"),
+    -23: ("SavedTensorModified", "one of the variables needed for gradient computation has been modified by an in-place operation"),
     -30: ("InvalidEngine", "invalid or disposed engine handle"),
 }
 
@@ -100,7 +101,8 @@ _BINARY_OPS = [
 ]
 _UNARY_OPS = [
     "neg", "abs", "exp", "log", "sqrt", "sin", "cos", "tanh",
-    "relu", "sigmoid", "sum", "mean", "prod", "contiguous", "clone",
+    "relu", "sigmoid", "floor", "ceil", "round", "trunc", "sign", "reciprocal",
+    "square", "log1p", "expm1", "erf", "sum", "mean", "prod", "contiguous", "clone",
     "t", "squeeze", "detach",
 ]
 _DIM_REDUCTIONS = ["sum_dim", "mean_dim"]
@@ -148,6 +150,9 @@ _sig("bt_slice", I32, [U64, U64, I64, I64, I64, I64, P_U64])
 _sig("bt_cat", I32, [U64, P_U64, SIZE, I64, P_U64])
 _sig("bt_cast", I32, [U64, U64, I32, P_U64])
 _sig("bt_set_requires_grad", I32, [U64, U64, BOOL, P_U64])
+_sig("bt_clamp", I32, [U64, U64, F64, F64, P_U64])
+for n in ("bt_argmax", "bt_argmin", "bt_all", "bt_any"):
+    _sig(n, I32, [U64, U64, I64, BOOL, BOOL, P_U64])
 _sig("bt_backward", I32, [U64, U64])
 _sig("bt_grad", I32, [U64, U64, P_U64])
 _sig("bt_tensor_ndim", I64, [U64, U64])
@@ -169,6 +174,11 @@ _sig("bt_bernoulli", I32, [U64, F64, P_I64, SIZE, I32, P_U64])
 _sig("bt_randperm", I32, [U64, U64, P_U64])
 for n in ("bt_rand_like", "bt_randn_like"):
     _sig(n, I32, [U64, U64, BOOL, P_U64])
+_sig("bt_copy_", I32, [U64, U64, U64])
+_sig("bt_fill_", I32, [U64, U64, F64])
+_sig("bt_zero_", I32, [U64, U64])
+for n in ("bt_add_", "bt_sub_", "bt_mul_", "bt_div_", "bt_pow_"):
+    _sig(n, I32, [U64, U64, U64])
 
 
 def _i64_array(values: Sequence[int]):
@@ -473,3 +483,31 @@ def rand_like(handle: int, a: int, requires_grad: bool) -> int:
 
 def randn_like(handle: int, a: int, requires_grad: bool) -> int:
     return _out_call(_lib.bt_randn_like, U64(handle), U64(a), BOOL(requires_grad))
+
+
+# ---- in-place ops -----------------------------------------------------------
+def copy_(handle: int, dst: int, src: int) -> None:
+    check(_lib.bt_copy_(U64(handle), U64(dst), U64(src)))
+
+
+def fill_(handle: int, dst: int, value: float) -> None:
+    check(_lib.bt_fill_(U64(handle), U64(dst), F64(value)))
+
+
+def zero_(handle: int, dst: int) -> None:
+    check(_lib.bt_zero_(U64(handle), U64(dst)))
+
+
+def inplace_binary(name: str, handle: int, dst: int, src: int) -> None:
+    check(getattr(_lib, f"bt_{name}_")(U64(handle), U64(dst), U64(src)))
+
+
+def clamp(handle: int, a: int, min_value: float, max_value: float) -> int:
+    return _out_call(_lib.bt_clamp, U64(handle), U64(a), F64(min_value), F64(max_value))
+
+
+def extra_reduce(name: str, handle: int, a: int, dim=None, keepdim: bool = False) -> int:
+    use_dim = dim is not None
+    d = int(dim) if use_dim else 0
+    return _out_call(getattr(_lib, name), U64(handle), U64(a), I64(d), BOOL(use_dim),
+                     BOOL(keepdim))

@@ -16,10 +16,10 @@
   "rows": 1979,
   "by_status": {
     "designed": 1,
-    "differential-tested": 44,
+    "differential-tested": 59,
     "excluded": 166,
     "implemented": 3,
-    "researched": 1655,
+    "researched": 1640,
     "unit-tested": 110
   },
   "by_tier": {
