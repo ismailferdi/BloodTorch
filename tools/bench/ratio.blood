@@ -1,4 +1,4 @@
-/// Read raw benchmark JSON (from tools/bench/pytorch_bench.py) and write the ratio table to
+/// Read raw benchmark JSON (from the external PyTorch reference timer) and write the ratio table to
 /// compat/benchmarks_<date>.md. All ratios are computed from the raw runs in the JSON.
 namespace bloodtorch.tools.ratio
 
