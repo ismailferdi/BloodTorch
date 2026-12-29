@@ -1,0 +1,48 @@
+BloodTorch Completion Report
+checker: tools/check_completion.blood
+skip_spawn: false
+
+== Criterion 1: counted symbols fully-validated ==
+inventory_rows=1979 non_excluded_not_fully_validated=1813 fully_validated=0
+result: FAIL
+
+== Criterion 2: excluded rows approved notes ==
+excluded_rows=166 bad_excluded_notes=0
+result: PASS
+
+== Criterion 3: no disallowed statuses ==
+rows_with_disallowed_status=1813
+result: FAIL
+
+== Criterion 4: fully-validated test_refs and latest blood test ==
+bad_test_refs=0 blood_test_passed=PASS
+result: PASS
+
+== Criterion 5: fixtures pass and checksums verify ==
+checksum_ok_lines=113 checksum_total_lines=113
+result: PASS
+
+== Criterion 6: C ABI builds and exports match compat/abi_exports.txt ==
+export_count=114 exports_match=PASS
+result: PASS
+
+== Criterion 7: Blood example output matches recorded expected output ==
+result: PASS
+
+== Criterion 8: benchmark report exists and generated in current state ==
+benchmark_file=benchmarks_2026-12-29.md exists=PASS current_state=PASS target_10x=FAIL
+result: FAIL
+
+== Criterion 9: blood check/test/lint and checker passed on final commit ==
+blood_check=PASS blood_test=PASS blood_lint=PASS
+blood_test_tail: ok listed=0 picked=52 executed=7 passed=52 failed=0 skipped=0 refused=0 cached=45
+blood_lint_tail: 
+result: PASS
+
+== Inventory counts by tier and status ==
+tier_1: total=950 fully_validated=0 researched=851 designed=0 implemented=0 unit-tested=40 differential-tested=59 fully-validated=0 blocked=0 excluded=0 
+tier_2: total=452 fully_validated=0 researched=452 designed=0 implemented=0 unit-tested=0 differential-tested=0 fully-validated=0 blocked=0 excluded=0 
+tier_3: total=411 fully_validated=0 researched=411 designed=0 implemented=0 unit-tested=0 differential-tested=0 fully-validated=0 blocked=0 excluded=0 
+
+OVERALL: FAIL
+exit=1

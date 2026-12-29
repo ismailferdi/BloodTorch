@@ -1,0 +1,2 @@
+ok: built bloodtorch.ffi -> build/libbloodtorch.so
+exit=0
