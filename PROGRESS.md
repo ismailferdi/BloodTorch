@@ -192,6 +192,24 @@ Notes: the generator note in CONTRIBUTING.md is excluded from command 10 by requ
 `NON_GOALS.md` sentence is the plain exclusion statement required by this session's scope; the
 remaining matches are the dated History records above.
 
+### Inventory count cross-check — 2026-12-29
+
+- Ran `blood run tools/inventory/summarize.blood` -> exit 0; stdout empty;
+  `compat/status_summary.md` SHA-256 unchanged before/after:
+  `4edb4ff4e422c216f56665a2503aa39514b67c34ca1021720bf5fb56d5c522eb`.
+- Summary tool reconstructed counts: rows 1979; counted public 1813; excluded 166
+  (private 150, accelerator-only 16); Tier 1 total 950 done 99 (unit 40, differential 59,
+  researched 851); Tier 2 total 452 done 0 (researched 452); Tier 3 total 411 done 0
+  (researched 411).
+- Direct shell count (no interpreter):
+  `awk -F',' 'NR>1 {...}' compat/inventory.csv` over the same public-counting rule
+  (`kind != private`, `status != excluded`, `cpu_supported == true`) produced:
+  `rows=1979`, `public=1813`, `excluded_status=166`, `private=150`, `accel=16`,
+  `tier 1 total=950 done=99 researched=851 unit=40 diff=59`,
+  `tier 2 total=452 done=0 researched=452`,
+  `tier 3 total=411 done=0 researched=411`.
+- Result: summary tool and direct count agree on every number (no differences).
+
 ## Exact next three tasks
 
 1. Complete Tier 1 fixture generation and Blood implementation in priority order: advanced
