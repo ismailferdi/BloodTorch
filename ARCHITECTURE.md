@@ -14,8 +14,9 @@ packages/bloodtorch-core      bloodtorch.core      no deps
 packages/bloodtorch-tensor    bloodtorch.tensor    -> core
    Tensor metadata (storage handle/offset/shape/strides/dtype/device/grad fields)
 packages/bloodtorch-autograd  bloodtorch.autograd  -> core, tensor
+packages/bloodtorch-dispatch  bloodtorch.dispatch  -> core            (dispatch keys/registry)
    OpKind/GraphNode definitions
-packages/bloodtorch-engine    bloodtorch.engine    -> core, tensor, autograd
+packages/bloodtorch-engine    bloodtorch.engine    -> core, tensor, autograd, dispatch
    Engine (storage arena, tensor table, grads, RNG), creation, kernel implementations,
    view ops, reductions, linalg basics, autograd backward, dispatch glue
 packages/bloodtorch-ffi       bloodtorch.ffi       -> core, tensor, autograd, engine
@@ -30,7 +31,8 @@ packages/bloodtorch-probes    bloodtorch.probes    -> core
 `ctypes`. It is an orchestration layer only: every tensor operation, storage mutation, and
 gradient computation runs in Blood.
 
-No circular dependencies: dependencies flow core -> tensor -> autograd -> engine -> ffi/app.
+No circular dependencies: dependencies flow core -> tensor -> autograd/dispatch -> engine ->
+ffi/app.
 All package names/namespaces match (`bloodtorch.core`, etc.).
 
 ## 2. Storage, ownership and views
@@ -64,11 +66,14 @@ the base and are visible through all aliases; autograd rejects mutation of tenso
 backward via version counters. Current BloodTorch state (honest gap, listed in PROGRESS):
 
 - Reads through views alias base storage (verified: slice/select/transpose/expand values match).
-- **In-place mutation is not yet exposed** (no `add_`, `copy_`, index assignment). Tensors are
-  treated as immutable after creation, so saved tensors in autograd can reference live storage
-  without cloning.
-- Version counters and in-place ops with PyTorch-style saved-tensor errors are planned for M3
-  and partially designed below.
+- **In-place ops** (`copy_`, `fill_`, `zero_`, `add_`, `sub_`, `mul_`, `div_`, `pow_`) mutate
+  the target tensor's storage through its shape/strides (so views alias and observe updates).
+  Leaf tensors that require grad are rejected (PyTorch-equivalent error category), and each
+  in-place mutation increments a per-storage version counter.
+- Graph nodes store `saved_versions` for their inputs; backward fails with
+  `BtError.SavedTensorModified` (FFI code -23) if a saved tensor's storage version changed,
+  matching PyTorch's saved-tensor modification detection.
+- Index assignment and advanced in-place indexing are not yet implemented.
 
 ## 3. Device abstraction and dispatch
 
@@ -79,9 +84,9 @@ A future accelerator adds device variants and registers kernels/allocators for t
 without changing tensor metadata or frontend code. CPU is a first-class backend; there are no
 fake CUDA stubs.
 
-### Dispatch design (planned; not yet implemented)
+### Dispatch design (implemented for M1 categories)
 
-The planned `bloodtorch.dispatch` subsystem provides the registry key type:
+`bloodtorch.dispatch` provides the registry key type and registry:
 
 ```
 KernelKey { op: OpId, dtype: Option<DType>, device: Device, grad: Option<AutogradMode> }
@@ -101,15 +106,16 @@ scheduled for M1 and is reported as not implemented in `PROGRESS.md` until lande
 
 ## 4. Autograd
 
-- `autograd/graph.blood` defines `OpKind` and `GraphNode { output_id, op, inputs, saved_versions }`
-  (saved version counters pending M3 in-place ops).
+- `autograd/graph.blood` defines `OpKind` and `GraphNode { output_id, op, inputs, saved_versions }`.
+  `Engine.storage_versions` holds per-storage counters, bumped by in-place ops; `push_node`
+  records input versions; backward checks them before computing VJPs.
 - Forward ops record a node when `grad_enabled` and an input requires grad; input metadata acts as
   saved tensors. A future in-place implementation increments a per-storage `version` counter; the
   node stores the versions at save time and backward raises the PyTorch-equivalent error category
   when a saved tensor's storage version changed (`BtError.SavedTensorModified` / status mapping).
 - `Engine.backward` seeds with `ones_like(output)`, builds a post-order over reachable nodes,
-  walks in reverse, computes VJPs with grad disabled, accumulates along multiple paths, and
-  stores leaf gradients in `Engine.grads`.
+  walks in reverse, verifies saved input versions, computes VJPs with grad disabled, accumulates
+  along multiple paths, and stores leaf gradients in `Engine.grads`.
 - Supported first-order VJPs: add/sub/mul/div/pow/neg/abs/exp/log/sqrt/sin/cos/tanh/relu/sigmoid,
   sum/mean, matmul/mm/bmm/dot (vector/2-D/batched), reshape/transpose/permute/expand/unsqueeze/
   squeeze/slice/select/cat, clone/contiguous, cast, maximum/minimum (including tie splitting 0.5),

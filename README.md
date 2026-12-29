@@ -5,12 +5,15 @@
 strided views, kernels, autograd, neural-network operations and the runtime — is implemented in
 Blood. Python is a thin frontend over a C ABI; it never implements tensor math.
 
-> **Status: pre-alpha / work in progress.** BloodTorch is not a complete PyTorch replacement yet.
-> The current tree provides a working vertical slice: tensor storage and metadata, dtype
-> promotion, creation APIs, elementwise/reduction/view/matmul operators, reverse-mode autograd,
-> an independent RNG, a C ABI, and a PyTorch-like Python frontend with `nn` and `optim` built on
-> native ops. See [ROADMAP.md](ROADMAP.md), [PROGRESS.md](PROGRESS.md) and
-> [COMPATIBILITY.md](COMPATIBILITY.md) for the exact state.
+> **Status: pre-alpha / Gate 1 review.** BloodTorch is not a complete PyTorch replacement yet.
+> Tier 1 progress is 105/950 counted CPU public symbols (59 differential-tested, 46 unit-tested);
+> no symbol is fully-validated yet. The workspace contains the Blood core (storage arena, dtypes,
+> promotion, shapes/strides, byte encoding), a dispatch registry for creation/elementwise/
+> reductions, elementwise/reduction/view/matmul operators, first-order autograd with per-storage
+> version counters and in-place ops, independent RNG, a 114-function C ABI, and an early Python
+> frontend (`nn`/`optim` partial, paused at Gate 1). See [PROGRESS.md](PROGRESS.md) for the Gate 1
+> report, [COMPATIBILITY.md](COMPATIBILITY.md), [ROADMAP.md](ROADMAP.md) and
+> `compat/inventory.csv`.
 
 Reference target: **PyTorch 2.16.0** (CPU), pinned in
 [`tools/compatibility/pytorch_2.16.0.json`](tools/compatibility/pytorch_2.16.0.json).
@@ -67,7 +70,7 @@ e.backward(z)?
 let g = e.grad(x)?
 ```
 
-Run `blood run main` to see this example execute.
+Run `blood run bloodtorch.app.main` to see this example execute.
 
 ## Implemented subsystems today
 
@@ -94,7 +97,8 @@ Run `blood run main` to see this example execute.
 ## Repository layout (workspace)
 
 - Blood packages: `packages/bloodtorch-core`, `bloodtorch-tensor`, `bloodtorch-autograd`,
-  `bloodtorch-engine`, `bloodtorch-ffi`, `bloodtorch-app`, `bloodtorch-probes`.
+  `bloodtorch-dispatch`, `bloodtorch-engine`, `bloodtorch-ffi`, `bloodtorch-app`,
+  `bloodtorch-probes`.
 - Python frontend: `python/bloodtorch`; examples: `examples/`; tests: `tests/`.
 - Inventory: `compat/inventory.csv`, generator `tools/inventory/`.
 
@@ -133,7 +137,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 
 | Tier | Total | not-researched | researched | designed | implemented | unit-tested | differential-tested | fully-validated | excluded | Done (implemented+) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 950 | 0 | 860 | 0 | 0 | 46 | 44 | 0 | 0 | 90 |
+| 1 | 950 | 0 | 845 | 0 | 0 | 46 | 59 | 0 | 0 | 105 |
 | 2 | 452 | 0 | 384 | 1 | 3 | 64 | 0 | 0 | 0 | 67 |
 | 3 | 411 | 0 | 411 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -141,7 +145,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 
 | Module | Total | Researched | Unit tested | Differential tested | Other done |
 |---|---|---|---|---|---|
-| torch | 979 | 886 | 49 | 44 | 0 |
+| torch | 979 | 871 | 49 | 59 | 0 |
 | torch.autograd | 35 | 29 | 6 | 0 | 0 |
 | torch.distributed | 102 | 102 | 0 | 0 | 0 |
 | torch.export | 28 | 28 | 0 | 0 | 0 |

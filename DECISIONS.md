@@ -68,7 +68,7 @@ a date.
 ## ADR-007 — C ABI via std.hot handles, ctypes frontend, generated wrappers (2026-12-29)
 
 - Context: Python must call into the Blood cdylib without moving math into C/Python.
-- Decision: Build a cdylib (`blood build bloodtorch --emit cdylib`), store Engines in
+- Decision: Build a cdylib (`blood build bloodtorch.ffi --emit cdylib`), store Engines in
   `std.hot` shared boxes addressed by `u64` handles, export `bt_*` functions returning status
   codes with scalar out-params and slice buffers, and load them with `ctypes`. Generate
   repetitive operator wrappers with `tools/codegen/gen_ffi.py`.
@@ -132,3 +132,49 @@ a date.
   differences in f64 (`eps=1e-6`, tolerance 1e-5) and against the oracle.
 - Consequences: Statuses remain `differential-tested` rather than `fully-validated` until edge
   cases, promotion behavior and error categories are covered per symbol.
+
+## ADR-013 — Dispatch registry with slot ids inside Storable Engine (2026-12-29)
+
+- Context: M1 requires an operator registry keyed by (op, dtype, device, autograd-mode) so a
+  future GPU backend can register kernels without frontend changes. Blood function pointer
+  fields cannot be boxed in `std.hot` because `Engine` must satisfy `Portable + Storable` and
+  closure/function-pointer elements fail that structural constraint; stored function pointers
+  also cannot carry `fails` rows.
+- Decision: `bloodtorch.dispatch` owns `OpId`, `AutogradMode`, `KernelKey`, and
+  `KernelRegistry` (entry key -> `u64` kernel slot; lookup scores exact dtype/grad matches over
+  wildcards). `Engine.dispatch` resolves the slot and `dispatch_invoke_slot` maps built-in CPU
+  slots (binary/compare/unary/creation/reduce) to kernel handlers returning
+  `Result<Tensor, BtError>`. Creation, elementwise, and reductions route through dispatch in
+  this milestone; other subsystems remain direct Engine methods until routed.
+- Consequences: Engine remains Storable/Portable for FFI; key selection is testable (exact key
+  overrides wildcard in `dispatch_tests.blood`); GPU backend integration extends slot invocation
+  with device dispatch rather than changing frontend methods. Dispatch argument records
+  currently clone tensor metadata; fusing that is a planned performance optimization.
+
+## ADR-014 — In-place ops and per-storage version counters (2026-12-29)
+
+- Context: PyTorch views alias storage; in-place mutation must be visible through views and
+  must invalidate saved tensors used by autograd.
+- Decision: `Engine.storage_versions` is a parallel vector to `storages`; in-place ops
+  (`copy_`, `fill_`, `zero_`, `add_`, `sub_`, `mul_`, `div_`, `pow_`) write through the
+  destination's strides and bump its storage version. In-place on a leaf requiring grad fails
+  (`AutogradNotApplicable`); binary in-place rejects promoted result dtype mismatch
+  (`InvalidDTypeConversion`). `GraphNode.saved_versions` records input storage versions;
+  backward raises `BtError.SavedTensorModified` (FFI status -23) on mismatch. Versions are
+  storage-wide so aliases/views share detection, matching PyTorch's observable behavior.
+- Consequences: Adds a small per-storage counter and per-node version vector; index assignment
+  and in-place on saved non-leaf tensors with PyTorch's exact allow/deny matrix remain to be
+  refined.
+
+## ADR-015 — Inventory generation and status evidence (2026-12-29)
+
+- Decision: `tools/inventory/generate_inventory.py` introspects the pinned oracle modules,
+  cross-checks documented public names with `compat/pytorch_2.16_objects.inv` (Sphinx inventory
+  for docs 2.16), classifies private/undocumented and accelerator-only rows as excluded, and
+  fills implemented statuses/test references from an explicit registry validated against real
+  test files/names. Regenerate with `.venv-oracle/bin/python
+  tools/inventory/generate_inventory.py`; then `python3 tools/inventory/summarize.py` updates
+  README/COMPATIBILITY status blocks.
+- Consequences: Status changes require updating the evidence registry and rerunning generator;
+  `compat/inventory_meta.json` records counts and missing mapping checks. Tolerances and test
+  evidence policy follow ADR-012.

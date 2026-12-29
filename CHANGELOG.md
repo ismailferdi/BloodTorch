@@ -33,3 +33,35 @@
 - Pre-alpha: incomplete PyTorch surface; no serialization/sparse/quantization/AMP/FFT/
   distributions/data/distributed/FX/export/compile/profiler; no in-place ops or per-tensor
   memory freeing; scalar kernels only; first-order autograd only. See `PROGRESS.md`.
+
+## 0.2.0 — 2026-12-29 (M0–Gate 1 session)
+
+### Added
+- Blood workspace split (`workspace.blood`) into `bloodtorch.{core,tensor,autograd,dispatch,
+  engine,ffi,app,probes}` packages with explicit acyclic dependencies.
+- Compiled feature probes package; pinned oracle `.venv-oracle` (torch 2.16.0+cpu).
+- Inventory generator `tools/inventory/generate_inventory.py` -> `compat/inventory.csv`
+  (1,979 rows; 1,813 counted CPU symbols), docs inventory cross-check
+  (`compat/pytorch_2.16_objects.inv`), status summarizer into README/COMPATIBILITY.
+- Dispatch subsystem (`bloodtorch.dispatch`): `OpId`, `KernelKey` (op, dtype, device,
+  autograd-mode), `KernelRegistry` specificity lookup, Engine dispatch entry and slot handlers;
+  creation/elementwise/reductions routed end-to-end through dispatch with tests.
+- Extended unary math ops (floor/ceil/round ties-to-even/trunc/sign/reciprocal/square/log1p/
+  expm1/erf) and clamp, with VJPs and differential/finite checks.
+- Extra reductions argmax/argmin/all/any (full + dim/keepdim).
+- Per-storage version counters, saved-version checks in autograd (`SavedTensorModified`,
+  FFI -23), and in-place ops (`copy_`, `fill_`, `zero_`, `add_`, `sub_`, `mul_`, `div_`,
+  `pow_`) with view aliasing and leaf-grad guards; Python binding/methods/tests.
+- Symbol-level differential harness `tests/compatibility/harness.py`; benchmark suite
+  `tests/performance/bench_core.py` and measured report `compat/benchmarks_2026-12-29.md`.
+- Documentation: ARCHITECTURE rewrite, LIMITATIONS.md, NON_GOALS.md, Gate 1 report in
+  PROGRESS.md, ADR-010..015.
+
+### Fixed
+- Negative-dimension unsqueeze normalization; round-half-to-even semantics; AdamW parameter
+  update bug; grad-mode context stack restore; `seed()` builtin shadowing; ParameterDict length.
+
+### Known limitations
+- Tier 1 partial (105/950 done; no fully-validated symbol yet); Tier 3 not started; Tier 2
+  paused at Gate 1; scalar-only kernels and large performance gap vs PyTorch; advanced indexing,
+  sorting, linalg basics (beyond matmul), and full reductions still missing.

@@ -7,7 +7,7 @@ tested state after every change and update `PROGRESS.md` when you finish a sessi
 
 ```sh
 blood check
-blood test                     # Blood unit/integration tests (29 currently)
+blood test                     # Blood unit/integration tests (42 currently)
 blood lint                     # no errors; advice backlog tracked in PROGRESS.md
 blood run bloodtorch.app.main                 # native Blood vertical-slice example
 blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so
@@ -20,10 +20,21 @@ PYTHONPATH=python python3 -m unittest discover -s tests/python
 # or with the workspace venv: PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python
 ```
 
-Differential tests against the pinned reference PyTorch (optional, requires `torch==2.16.0+cpu`):
+Differential tests against the pinned reference PyTorch (optional, requires `torch==2.16.0+cpu`
+in `.venv-oracle/`):
 
 ```sh
 PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py
+PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --all
+PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --symbol torch.add --grad
+PYTHONPATH=python .venv-oracle/bin/python tests/performance/bench_core.py
+```
+
+Inventory regeneration (after changing statuses/tests):
+
+```sh
+PYTHONPATH=python .venv-oracle/bin/python tools/inventory/generate_inventory.py
+python3 tools/inventory/summarize.py
 ```
 
 Always rebuild the cdylib after changing Blood code before running Python tests.
@@ -58,10 +69,17 @@ Always rebuild the cdylib after changing Blood code before running Python tests.
    and rerun `python3 tools/codegen/gen_ffi.py`; hand-write special wrappers next to `ffi/abi.blood`.
 4. Add ctypes signature/helper in `python/bloodtorch/_native.py` and Tensor/Python API in
    `tensor.py`/`__init__.py`/modules.
-5. Add Python unit tests and a differential test case against PyTorch in
-   `tests/compatibility/diff_core.py` (or a new file for large subsystems).
-6. Update `COMPATIBILITY.md` statuses and `PROGRESS.md`; never mark something complete without
-   passing tests.
+5. Add the operator to the dispatch subsystem when within dispatch scope: OpId in
+   `packages/bloodtorch-dispatch/registry.blood`, registration in
+   `packages/bloodtorch-engine/dispatch_glue.blood`, and a dispatch test verifying key
+   selection/routing. For differentiable ops add OpKind + VJP in `engine/backward.blood`; for
+   in-place variants bump the storage version and test saved-tensor modification errors.
+6. Add Python unit tests and a differential test case against PyTorch in
+   `tests/compatibility/diff_core.py` and/or `tests/compatibility/harness.py`.
+7. Register the implemented symbol with a real `test_ref` in
+   `tools/inventory/generate_inventory.py`, regenerate `compat/inventory.csv`, and run
+   `tools/inventory/summarize.py`. Update `PROGRESS.md`; never mark something complete without
+   passing tests, and promote status only when edge/error tests exist.
 
 ## Correctness and performance policy
 

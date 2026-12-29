@@ -1,86 +1,219 @@
-# BloodTorch Progress
+# BloodTorch Progress — GATE 1 session report (2026-12-29)
 
-Updated: 2026-12-29. Toolchain: Blood 0.0.26 (`blood --version` #9278c48e, store vintage
-#33f2e756); Blood skill snapshot v0.0.26 read from
-`~/.blood/toolchains/v0.0.26/share/skill/SKILL.md` and `~/.claude/skills/blood/`.
-Oracle: `torch==2.16.0+cpu`, git `3136e671b6655d0fc6b0ac390914ce030fdb473c`, release
-2026-12-17, docs version 2.16, in test-only `.venv-oracle/`.
+Toolchain: Blood **0.0.26** (`blood --version`: #9278c48e, store vintage #33f2e756), pinned in
+`workspace.blood`; Blood skill snapshot **v0.0.26** (`share/skill/SKILL.md` + references/examples
+read completely). Oracle: `torch==2.16.0+cpu`, git
+`3136e671b6655d0fc6b0ac390914ce030fdb473c`, release 2026-12-17, docs version 2.16, installed in
+test-only `.venv-oracle/` (gitignored). Local commit `c0deb36` preserved; M0 committed as
+`e1a8489`; M1–M3 + Gate 1 changes committed separately. Nothing pushed.
 
 ## Current milestone
 
-**M0 — Foundation** (in progress this session; see below for completed items and tests).
-M1–M3 to follow in this program; existing commit `c0deb36` is preserved on `master`.
+**GATE 1 — Tier 1 comparison and design review (stopped for review before Tier 2).**
+M0 complete; M1/M2/M3 partially complete as detailed below. Tier 2 (M4–M6) work is paused at
+this gate; existing early Python-frontend `nn`/`optim` from `c0deb36` is preserved and reported
+honestly in the inventory, not expanded in this session.
 
-## Completed (M0)
+## Inventory snapshot (from compat/status_summary.md, 2026-12-29)
 
-- Read Blood skill completely (SKILL.md, references, examples) and verified compiler 0.0.26.
-- Recorded compiler/skill version in `workspace.blood` comment and this file.
-- Compiled feature probes in `packages/bloodtorch-probes/feature_probes_tests.blood`:
-  structs/enums/derives, generics with bounds, traits/impls, move/mut/borrow ownership, Result/
-  Option/failures, inline/capturing/stored closures, structured concurrency (`scope`/`fork`/
-  `for_n_bounded`), atomics/mutex/shared, owned-buffer views; `blood test` passes 7 probe tests.
-  FFI verified by cdylib build (`blood build bloodtorch.ffi --emit cdylib`); benchmarks tool
-  (`blood bench`) examined in CLI help but no benchmark suite yet (deferred to perf work).
-- Oracle installed in `.venv-oracle/`; version recorded.
-- Inventory generated: `tools/inventory/generate_inventory.py` -> `compat/inventory.csv` (1,979
-  rows; 1,813 counted CPU public symbols; 166 excluded: 150 private/undocumented, 16
-  accelerator-only). Docs cross-check via `compat/pytorch_2.16_objects.inv` (18,423 documented
-  symbols, docs 2.16). Summary: `compat/status_summary.md`, `compat/inventory_meta.json`.
-- Workspace split into `packages/bloodtorch-{core,tensor,autograd,engine,ffi,app,probes}` with
-  explicit acyclic deps (ADR-010).
-- Architecture, decisions, limitations, non-goals, contributing, compat docs updated:
-  ARCHITECTURE.md, DECISIONS.md (ADR-010..012), LIMITATIONS.md, NON_GOALS.md, COMPATIBILITY.md,
-  CONTRIBUTING.md, CHANGELOG.md, README.md (with generated status block).
-- Hostile/differential test coverage extended: 299 differential checks (0 failures) and 40
-  Python unit/integration tests pass; Blood workspace tests 36 pass (29 existing + 7 probes).
+- Total rows: **1,979**; counted CPU public symbols: **1,813**; excluded: **166**
+  (150 private/undocumented, 16 accelerator-only).
+- By tier and status (counted symbols):
 
-## In progress / remaining in this program (M1–M3 before GATE 1)
+| Tier | Total | researched | designed | implemented | unit-tested | differential-tested | fully-validated | done (impl+) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 950 | 845 | 0 | 0 | 46 | 59 | 0 | 105 (11.1%) |
+| 2 | 452 | 384 | 1 | 3 | 64 | 0 | 0 | 67 (14.8%) |
+| 3 | 411 | 411 | 0 | 0 | 0 | 0 | 0 | 0 (0%) |
 
-- M1: dispatch registry keyed by (op, dtype, device, autograd-mode) and route creation,
-  elementwise, reductions end-to-end; storage/dtype/creation completeness; differential tests.
-- M2: views/indexing/broadcasting/linalg basics/RNG routed and expanded (advanced indexing,
-  sorting, extra reductions/linalg basics as feasible).
-- M3: autograd for Tier 1 ops, version counters/in-place detection, gradient checks in f64.
-- GATE 1 report comparing Tier 1 progress against inventory (added at end of session).
+- Overall status counts: researched 1,640; unit-tested 110; differential-tested 59;
+  implemented 3; designed 1; excluded 166. **No symbol is fully-validated yet** (edge-case,
+  0-dim/empty/non-contiguous/promotion/error-path matrices are still incomplete per symbol).
+- Inventoried modules: torch, nn, nn.functional, optim, optim.lr_scheduler, utils.data,
+  autograd, linalg, fft, special, sparse, quantization, distributed, jit, export (+ top-level
+  torch.compile row). Docs cross-check: `compat/pytorch_2.16_objects.inv` (18,423 names).
+- Every implemented+ row has a `test_ref` validated by the generator against a real test file
+  and test name.
 
-## Test results (commands)
+## Milestone status
 
-- `blood check` -> ok.
-- `blood test` -> 36 tests picked/passed (29 engine/core/random + 7 feature probes).
-- `PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python` -> 40 tests
-  passed.
-- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` -> 299 checks,
-  0 failures.
-- `blood lint` -> no errors; 95 `needless_clone` advice items remain (backlog).
-- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` -> ok (91 exports).
+### M0 — Foundation: COMPLETE
+- Skill read, toolchain pinned/recorded, feature probes compiled and passing
+  (`packages/bloodtorch-probes/feature_probes_tests.blood`, 7 tests: generics, traits/impls,
+  move/mut/borrow, Result/Option/failures, inline/capturing/stored closures, structured
+  concurrency `scope`/`fork`/`for_n_bounded`, atomics/mutex/shared, buffer views; FFI verified by
+  cdylib build; `blood bench` CLI verified, no benchmark suite existed at M0 — added in M1–M3).
+- Oracle installed in `.venv-oracle/`; inventory generator under `tools/inventory/`, outputs
+  `compat/inventory.csv` + `compat/inventory_meta.json`; status summaries generated into README
+  and COMPATIBILITY.
+- Workspace split into packages `bloodtorch.{core,tensor,autograd,dispatch,engine,ffi,app,probes}`
+  with acyclic explicit deps; commands updated (`blood build bloodtorch.ffi`,
+  `blood run bloodtorch.app.main`).
+- ARCHITECTURE.md, DECISIONS.md (ADR-010..015), LIMITATIONS.md, NON_GOALS.md,
+  COMPATIBILITY.md, CONTRIBUTING.md, README.md, CHANGELOG.md maintained.
+- Symbol-level differential harness: `tests/compatibility/harness.py` (`--symbol`, `--grad`,
+  `--all`, `--list`).
+
+### M1 — Storage, dtypes, creation, elementwise, reductions: PARTIAL
+- Existing core (preserved): DType inventory + promotion table verified against oracle, Device
+  CPU, Storage arena, raw little-endian encoding, shapes/strides/broadcasting, creation ops.
+- **Dispatch subsystem landed:** `packages/bloodtorch-dispatch` (`OpId`, `AutogradMode`,
+  `KernelKey { op, dtype: Option<DType>, device, grad: Option<AutogradMode> }`,
+  `KernelRegistry` with specificity scoring). `Engine` owns a registry; `Engine.dispatch`
+  resolves exact/wildcard matches and invokes slot handlers; tests verify exact dtype/grad
+  overrides beat wildcards (`packages/bloodtorch-engine/dispatch_tests.blood`).
+- **Routed end-to-end through dispatch:** creation (`tensor_f64/i64/bool`, `zeros`, `ones`,
+  `full`, `empty`, `eye`, `arange`, `linspace`, `logspace`), elementwise binary/unary/comparison,
+  reductions `sum_dim`/`mean_dim`/`prod`.
+- **Added elementwise ops:** floor, ceil, round (ties-to-even matching PyTorch), trunc, sign,
+  reciprocal, square, log1p, expm1, erf, clamp (composed maximum/minimum, differentiable), all
+  with VJPs and differential/finite checks.
+- **Added reductions (not yet routed through dispatch):** argmax, argmin, all, any (full and
+  dim/keepdim); `prod(dim=...)` still missing.
+- Not done in M1: full Tier 1 elementwise inventory (bitwise/logical, isnan/isinf/isfinite,
+  logical ops, where, masked ops, floor_divide/remainder edge validation), full reduction
+  inventory (amin/amax, var/std, norm, logsumexp, cumsum/cumprod, median/quantile), sorting.
+
+### M2 — Views, indexing, broadcasting, linalg basics, RNG: PARTIAL
+- Implemented/preserved and differentially tested: reshape, transpose/t, permute, unsqueeze
+  (negative dims fixed this session), squeeze/squeeze_dim, expand, slice, select, cat, stack,
+  contiguous, clone; broadcasting shapes/strides; matmul/mm/bmm/dot (1-D/2-D/batched); cast.
+  Views/copies/linalg/RNG are **not yet routed through dispatch**.
+- RNG implemented independently (xoshiro256** + SplitMix64 seed, uniform, Box-Muller normal,
+  rejection integers, bernoulli, randperm, random tensor constructors); statistical and
+  determinism tests pass; not bitstream-compatible with PyTorch (documented).
+- Not done: advanced indexing (index_select/gather/scatter/masked_select/indexing with index
+  tensors, boolean masks, __getitem__ advanced paths), sorting/topk/kthvalue, linalg basics
+  (norm/det/inv/solve/lstsq/triangular), strided Python indexing beyond step support.
+
+### M3 — Autograd for Tier 1 ops, gradient checks: PARTIAL
+- First-order reverse-mode autograd with VJPs for all implemented differentiable ops including
+  new unary ops, clamp, matmul (vector/2-D/batched), views/slice/select/cat, maximum/minimum
+  ties, remainder; differential gradient tests vs oracle + central finite differences in f64.
+- **Version counters + in-place ops landed:** `Engine.storage_versions`; in-place `copy_`,
+  `fill_`, `zero_`, `add_`, `sub_`, `mul_`, `div_`, `pow_` writing through strides (views alias
+  visible updates), bumping shared storage version; leaf-requires-grad in-place guard;
+  `GraphNode.saved_versions` checked in backward -> `BtError.SavedTensorModified` (FFI -23).
+  Python/Blood tests cover view aliasing and saved-tensor modification error.
+- Not done: explicit seed gradient argument, retain/create_graph, higher-order/forward-mode
+  (Tier 2 scope), custom Function/hooks/checkpointing, complex conjugate-aware autograd,
+  in-place against saved non-leaf exact allow/deny matrix, index assignment.
+
+## Test results (commands and actual outcomes)
+
+- `blood check` -> `ok`.
+- `blood test` -> **42 tests, 42 passed, 0 failed** (core/engine/random/dispatch/inplace +
+  probes).
+- `PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python` -> **42
+  tests passed**.
+- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` -> **334
+  differential checks, 0 failures**.
+- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --all` -> **60
+  symbols, 0 failures**.
+- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` -> ok (114 `bt_*`
+  exports).
+- `blood lint` -> no errors; remaining `needless_clone` advice items tracked as backlog.
+- Benchmarks measured (full environment/table in `compat/benchmarks_2026-12-29.md`; Intel
+  i5-8350U, 8 logical CPUs, torch 2.16.0+cpu, 4 torch threads, float32): elementwise mul
+  n=200k bt 5.52 ms vs torch 0.02 ms; sum n=200k bt 3.37 ms vs 0.01 ms; matmul 128x128 bt
+  34.78 ms vs 0.02 ms; MLP 16-32-4 batch 64 3 Adam steps bt 10.50 ms vs torch 1.88 ms. These
+  are baseline measurements, not estimates; scalar kernels and ctypes overhead explain the gap.
 
 ## Failing tests
 
-None at present.
+None.
 
-## Known bugs / limitations / blocked items
+## Broken, unverified, or blocked
 
-- In-place mutation, version counters, allocator free/reuse, dispatch registry, thread pool,
-  advanced indexing, sorting, extra reductions/linalg/FFT/special/sparse/quantization/distributed/
-  serialization/JIT/export/compile are **not implemented yet** (see ROADMAP and inventory).
-- Floating kernels compute in f64 then cast; f16/bf16 differential tests not added yet.
-- Complex autograd not conjugate-correct; `item`/`tolist`/numpy complex extraction limited.
-- Python frontend has partial `nn`/`optim` from prior commit (Tier 2/4 early work); not the focus
-  of M0–M3 and marked honestly in inventory (`unit-tested`/partial notes, LBFGS `designed`,
-  NAdam/RAdam/SparseAdam `implemented` with notes).
-- Blood limitations captured in LIMITATIONS.md (no fails on stored fn pointers, method namespace
-  binding, no operator overloading, linear Shared, etc.).
-- `blood lint --fix` did not apply `needless_clone` advice; cleanup backlog.
-- Python packaging not installed via pyproject; frontend loaded with `PYTHONPATH=python`.
+- **Not implemented / unverified:** most of Tier 1 (845 researched symbols), all of Tier 3
+  (411 researched), and most of Tier 2 (beyond inherited early Python nn/optim subset). No
+  symbol has reached `fully-validated`; differential coverage is core-op focused, f16/bf16 and
+  complex autograd have no differential gradient tests.
+- **RNG compatibility:** independent generator; statistical tests only, no oracle bitstream
+  comparison (explicit non-goal).
+- **Known semantic gaps:** `prod(dim=...)` unsupported; Python indexing lacks advanced/boolean
+  index tensors; complex autograd non-conjugate; `GELU` uses tanh approximation only; inherited
+  optimizers NAdam/RAdam/SparseAdam inherit Adam step and LBFGS raises NotImplementedError
+  (marked designed/implemented with notes); Python packaging via pyproject not installed;
+  `Tensor.numpy()` copies.
+- **Performance:** scalar loops + f64 accumulation/casting; dispatch clones metadata into
+  argument records; no SIMD, BLAS optional path, or thread pool. Measured baseline is far
+  slower than PyTorch.
+- **Lint:** 107 `needless_clone` advice warnings (non-blocking; `blood lint --fix` did not
+  apply them).
+- **Blocked by gate:** Tier 2 work (M4–M6) intentionally not started/continued pending review
+  before Tier 2.
 
-## Exact next tasks
+## Blood limitations discovered (also in LIMITATIONS.md)
 
-1. Land dispatch subsystem (`packages/bloodtorch-dispatch`: OpId/KernelKey/KernelRegistry) and
-   route M1 creation/elementwise/reduction ops through `Engine.dispatch`; add unit + differential
-   tests and register entries for CPU wildcard/exact dtype/autograd-mode keys.
-2. Add version counters + basic in-place ops (`copy_`, `fill_`, `zero_`, `add_`, etc.) with
-   PyTorch-compatible saved-tensor modification error behavior; add autograd tests.
-3. Expand M1/M2 Tier 1 operator inventory: remaining elementwise unary/clamp/logical/bitwise,
-   reductions (amin/amax/argmin/argmax/var/std/norm/all/any/logsumexp/cumsum), sort/topk,
-   advanced indexing (index_select/gather/scatter/masked), linalg basics (norm/det/inv/solve),
-   then run Gate 1 inventory comparison and stop for review.
+- Function-pointer fields cannot be embedded in `std.hot`-boxed Engine (`Portable + Storable`
+  rejects closure/function-pointer elements) -> dispatch uses `u64` slot ids matched in
+  `dispatch_invoke_slot`; backend extensions will add slots/branches.
+- Stored function pointers cannot carry `fails` rows -> kernel handlers return
+  `Result<Tensor, BtError>` values.
+- Method dispatch/method declaration is namespace-bound; Engine methods must remain in
+  `bloodtorch.engine`.
+- No operator overloading, `use` imports, type aliases (without `where`), statics/globals, or
+  destructors; `std.sync.Shared` is linear; workspace toolchain is root-only.
+- `match` moves need explicit `move` for affine payloads; `??` not applicable to plain Result
+  values from no-fails functions.
+- Dispatch argument records currently clone Tensor metadata (ownership constraint), a
+  correctness-first tradeoff.
+
+## GATE 1 report — Tier 1 comparison and recommendation
+
+**Progress:** Tier 1 has 105/950 counted symbols with done status (11.1%): 59 differential-tested
+(core ops/creation/reductions/views/autograd) and 46 unit-tested (dtypes/API wrappers/RNG).
+845 remain researched. The foundational design (Engine-owned storage arena, affine metadata
+views, raw byte encoding, promotion table, dispatch registry, autograd graph with version
+counters) is implemented in Blood with 42 Blood tests, 42 Python tests, 334 differential checks
+and 60 harness symbols passing. The vertical slice, extended unary/activation/clamp ops,
+arg/all/any reductions, in-place ops with autograd guards, and M0 infrastructure are working.
+
+**What blocked Tier 1:** The remaining Tier 1 work is mostly breadth (operator inventory:
+advanced indexing, sorting, more reductions/linalg basics, logical/bitwise, dtype-native
+f16/bf16/f32 kernel parity) plus performance engineering (SIMD/threading/BLAS optional), not
+architectural blockers. Blood's function-pointer limitations forced a slot-id dispatch design
+rather than function-pointer tables, but the keying/registration design still isolates future
+GPU backends from frontend code. The dispatch argument cloning and scalar-byte kernels are
+known performance constraints.
+
+**Should the design continue as is?** Yes, with these adjustments before/while continuing
+Tier 1:
+1. Route the remaining implemented subsystems (views/copies, matmul/linalg, RNG, cast, extra
+   reductions) through dispatch so future device backends cover all Tier 1 ops.
+2. Add the remaining Tier 1 operator families prioritized by PyTorch inventory frequency
+   (advanced indexing, sorting/topk, missing reductions/linalg basics, logical/bitwise), with
+   edge-case/0-dim/empty/non-contiguous/error tests so symbols can progress from
+   differential-tested to fully-validated.
+3. Add dtype-native kernels and the structured thread pool (`set_num_threads`), eliminate
+   dispatch metadata cloning for hot paths, and re-run the benchmark suite; only then revisit
+   performance claims.
+No Tier boundary/public API/license change is requested at this gate.
+
+## Session report (Section 10)
+
+1. **Milestone and inventory counts:** Gate 1 reached after M0 complete and M1–M3 partial;
+   Tier 1 105/950 done (59 differential-tested, 46 unit-tested, 845 researched); Tier 2 67/452
+   done (inherited early frontend subset; paused at gate); Tier 3 0/411; total counted 1,813,
+   excluded 166.
+2. **Test results:** commands above — `blood check` ok; 42 Blood tests pass; 42 Python tests
+   pass; 334 differential checks 0 failures; 60 harness symbols 0 failures; cdylib builds (110
+   exports); benchmarks measured and recorded.
+3. **Broken/unverified/blocked:** no failing tests; remainder of Tier 1/Tier 3 unimplemented and
+   researched; no fully-validated symbols yet; perf far behind PyTorch; lint advice backlog;
+   Tier 2 paused at Gate 1.
+4. **Blood limitations discovered:** see LIMITATIONS.md and above (Storable fn-pointer field
+   restriction, no fails on stored fn pointers, namespace-bound methods, no operator
+   overloading/type aliases/globals/destructors, linear Shared, workspace root-only toolchain,
+   match-move semantics).
+5. **Exact next three tasks:**
+   1. Route views/copies, matmul/mm/bmm/dot, RNG, cast, argmax/argmin/all/any through
+      `bloodtorch.dispatch` (add OpIds + slots + differential/dispatch tests).
+   2. Implement the next Tier 1 operator tranche with oracle+edge-case tests: advanced indexing
+      (index_select/gather/scatter/masked_select), sort/argsort/topk, missing reductions
+      (amin/amax/var/std/norm/logsumexp/cumsum/all-dim variants), linalg basics (norm/det/inv/
+      solve), logical/bitwise/isnan/isfinite; promote qualifying symbols to fully-validated.
+   3. Build dtype-native f32/f16/bf16 scalar/SIMD kernels and the structured thread pool with
+      `set_num_threads`, remove dispatch argument cloning on hot paths, fix lint backlog, and
+      rerun measured benchmarks.

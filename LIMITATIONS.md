@@ -31,3 +31,19 @@ Facts verified against Blood 0.0.26 (`share/skill/SKILL.md`, compiler probes in
 
 - None found between the Blood 0.0.26 skill snapshot and the installed compiler for features used.
 - `blood lint --fix` did not remove the 95 `needless_clone` advice items; recorded as backlog.
+
+## Additional limitations discovered during M1–M3
+
+- Blood function-pointer fields cannot be placed in an Engine boxed via `std.hot`
+  (`Portable + Storable` rejects closure/function-pointer elements). Workaround: dispatch slot
+  ids (`u64`) mapped in `dispatch_invoke_slot`; backend slots extend that match.
+- Stored function pointers cannot have `fails` rows; dispatch/FFI kernel handlers return
+  `Result<Tensor, BtError>` values instead.
+- Dispatching an op currently clones Tensor metadata into `DispatchArgs` because argument
+  records own values; aliasing metadata views or passing references would need a different
+  record encoding. Kept for correctness; optimize later.
+- In-place binary ops are checked via the dispatched forward result and then copied into the
+  destination; this performs an extra temporary allocation. Direct fused kernels are planned.
+- Sphinx docs inventory does not list some public attribute constants (e.g. `torch.float32`,
+  `torch.strided`); generator keeps non-callable torch attributes public and applies the
+  documented-name check to callables/classes.
