@@ -1,0 +1,6 @@
+git status --short before:
+ M compat/verification/2026-12-29-8e19c02/09_blood_summarize.txt
+git status --short after:
+ M compat/verification/2026-12-29-8e19c02/09_blood_summarize.txt
+no stdout; exit=0
+exit=0

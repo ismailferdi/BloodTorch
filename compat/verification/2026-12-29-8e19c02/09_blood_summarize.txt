@@ -1,0 +1,4 @@
+git status --short before:
+git status --short after:
+no stdout; exit=0
+exit=0
