@@ -13,7 +13,7 @@ Facts verified against Blood 0.0.26 (`share/skill/SKILL.md`, compiler probes in
 | `type` aliases need a `where` rule | `type X = fn(...)` rejected; plain aliases not supported | Use structs/enums or inline function pointer types |
 | `let mut` removed | Locals mutable by default | Use `let` only |
 | `..old` struct update moves the base | Cannot use after partial update with affine fields | Construct new structs field-by-field, cloning owned fields explicitly |
-| No operator overloading | Native Blood API must use functions/methods (`e.add(a,b)`) | Python frontend provides operators; native API is explicit method-based |
+| No operator overloading | Blood arithmetic, bitwise, logical, and unary operators are non-overloadable built-ins (verified in the Blood skill references `language.md` section "Derives, traits, patterns", lines 380-382; also `traps.md` "Other omissions") | The native Blood API uses explicit methods/functions (`e.add(a,b)`) and C ABI calls; no operator syntax is available |
 | No mutable globals / statics | Global state would need linear/unsafe machinery | Engine instance owns all state; FFI uses `std.hot` shared boxes keyed by `u64` handles |
 | Recursive enum cells unique-owned, generic constraits (`Discard`/`Portable`/`Storable`) | Linear/foreign types need explicit bounds; closures capturing `mut` borrows cannot be stored | Avoid storing closures; keep Engine state affine; `std.hot` boxes use `Portable + Storable` Engine |
 | Closures: stored function pointers cannot capture; brace closure syntax; `\|x\|` legacy | Immediate inline closures work; stored must be non-capturing | Inline closures only in std APIs; no user-stored closures in core |

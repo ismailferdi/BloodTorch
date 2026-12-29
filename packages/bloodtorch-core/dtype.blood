@@ -101,7 +101,7 @@ pub fn DType.is_supported(d: DType) -> bool {
     !d.is_quantized()
 }
 
-/// PyTorch's default scalar dtype for Python-like scalars.
+/// PyTorch's default scalar dtype for wrapped scalar values.
 pub fn default_dtype() -> DType { DEFAULT_FLOAT }
 
 /// Categories: Bool=0, integral=1, floating=2, complex=3.

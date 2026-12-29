@@ -74,7 +74,7 @@ unimplemented algorithm.
 
 ## ADR-012 — Fixture-based verification and oracle separation (2026-12-29)
 Decision: Verification uses committed golden fixtures in `fixtures/v1/` generated once from
-PyTorch 2.16.0+cpu by an external generator at `~/bloodtorch-oracle/generate_fixtures`.
+PyTorch 2.16.0+cpu by an external generator outside the repository (see CONTRIBUTING.md).
 Fixtures are JSON format version 1, each recording `format_version`, `torch_version`, `seed`,
 `description`, `op`, named inputs/outputs (dtype, shape, values), and optional expected error
 category. Blood tests load fixtures and compare with the ADR-009 tolerances. The oracle

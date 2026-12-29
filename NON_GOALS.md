@@ -18,15 +18,14 @@ completion counts with documented reasons. They are also tagged in `compat/inven
 4. **Bit-identical RNG streams** — BloodTorch implements an independent xoshiro256** generator;
    reproducibility within BloodTorch is guaranteed, matching PyTorch's MT19937 stream is not a
    goal.
-5. **Using PyTorch/ATen/LibTorch as a runtime dependency** — forbidden; PyTorch exists only in
-   the test-only `.venv-oracle/` for differential validation.
+5. **Using PyTorch/ATen/LibTorch as a runtime dependency** — forbidden; the pinned PyTorch CPU
+   build is used only in an external fixture-generation environment, never shipped.
 6. **Full LibTorch C++ frontend** — only a thin optional C ABI interop layer is planned (Tier 4);
    no computation moved into C++.
 7. **Deprecated/removed APIs not present in the pinned reference** — only the pinned PyTorch
    2.16.0 public surface is inventoried. Deprecated symbols present in the reference are marked
    `deprecated=true` in inventory and scheduled after non-deprecated equivalents.
-8. **Python-only runtime computation** — Python modules (`nn`, `optim`, etc.) orchestrate native
-   Blood ops; implementing tensor math in Python is a non-goal.
+8. **Python bindings and Python runtime computation are excluded from this repository.**
 9. **Third-party BLAS as a required dependency** — optional acceleration providers may be added
    later, but BloodTorch must retain complete native Blood fallback kernels.
 

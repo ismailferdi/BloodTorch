@@ -123,7 +123,7 @@ recorded in DECISIONS.md.
 (0 ok, 1 absent, negative `BtError` codes) and use slice parameters/out-params. Currently 114
 exports cover engine/tensor creation, elementwise/reduction/view/matmul/cast/autograd/in-place
 and RNG. `ffi/ops.blood` contains generated operator wrappers (regeneration tooling is kept
-outside the repository in `~/bloodtorch-oracle/legacy/`). A published C header and full API
+outside the repository). A published C header and full API
 reference are planned.
 
 ## 9. Unsafe code

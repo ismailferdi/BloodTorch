@@ -28,7 +28,7 @@ BloodTorch is a Blood-native CPU PyTorch rewrite with no scripting-language bind
 - `packages/bloodtorch-app`, `bloodtorch-probes`, `bloodtorch-fixtures` — example, feature
   probes, golden-fixture test runner.
 - `fixtures/v1/` — JSON fixture format v1 generated outside the repo from PyTorch 2.16.0+cpu;
-  generator lives at `~/bloodtorch-oracle/generate_fixtures`.
+  generator is outside this repository (see CONTRIBUTING.md).
 - `compat/inventory.csv` — compatibility source of truth; `tools/inventory/summarize.blood`
   regenerates status blocks.
 

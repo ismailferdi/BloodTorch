@@ -1,4 +1,4 @@
-/// C ABI exported for the Python and other-language frontends. All tensor computation
+/// C ABI exported for foreign-language callers. All tensor computation
 /// stays in Blood; this layer marshals handles, buffers and scalar arguments.
 namespace bloodtorch.ffi
 

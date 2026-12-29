@@ -14,7 +14,7 @@ implemented in Blood. There are no scripting-language bindings in the repository
 Reference target: **PyTorch 2.16.0+cpu**, release 2026-12-17, upstream revision
 `3136e671b6655d0fc6b0ac390914ce030fdb473c`. Toolchain: **Blood 0.0.26**, pinned in
 `workspace.blood`. Golden fixtures in `fixtures/v1/` are generated outside this repository by
-`~/bloodtorch-oracle/generate_fixtures` from the pinned PyTorch CPU build.
+the pinned PyTorch CPU build (see CONTRIBUTING.md).
 
 ## Build and test
 

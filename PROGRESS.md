@@ -9,14 +9,14 @@ Updated: 2026-12-29. This file records the exact current state and handoff steps
 - Reference: PyTorch 2.16.0+cpu, release 2026-12-17, revision
   `3136e671b6655d0fc6b0ac390914ce030fdb473c`. Fixture files record
   `"torch_version": "2.16.0+cpu"` and `"seed": 0`.
-- Branch: `complete-v1` created from `master` at `afd0547` (prior work preserved). Oracle
-  generator lives outside the repository at `~/bloodtorch-oracle/generate_fixtures`; legacy
-  tooling copies were moved to `~/bloodtorch-oracle/legacy/`. The oracle environment was removed
-  from the workspace after generating fixtures.
+- Branch: `complete-v1` created from `master` at `afd0547` (prior work preserved). The
+  fixture generator lives outside the repository (see CONTRIBUTING.md for regeneration
+  details); legacy tooling copies were moved outside the repository. The oracle environment was
+  removed from the workspace after generating fixtures.
 
 ## Current milestone
 
-**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify Python-free
+**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify interpreter-free
 build/test** — COMPLETE (this session). Step 2 (inventory build-out, tier by tier) started with
 the fixture runner and is next.
 
@@ -24,12 +24,12 @@ the fixture runner and is next.
 
 1. Created branch `complete-v1`; verified git history preserved (`84d3362`, `d34c064`,
    `4d576f7`, `6926119`, `5f5e168`, `afd0547`).
-2. Moved all interpreter-based tools/tests/examples/frontends out of the repository to
-   `~/bloodtorch-oracle/legacy/`; removed all interpreter source/tests/example/tool files and
+2. Moved all interpreter-based tools/tests/examples/frontends out of the repository;
+   removed all interpreter source/tests/example/tool files and
    package metadata from the repository, and removed the oracle environments from the working
    folder.
 3. Generated **112 golden fixtures** in `fixtures/v1/` plus `index.json` from the pinned oracle
-   (`torch == 2.16.0+cpu`) with external generator `~/bloodtorch-oracle/generate_fixtures`.
+   (`torch == 2.16.0+cpu`) using the external fixture generator (see CONTRIBUTING.md).
    Format v1 is JSON; every fixture records `format_version`, `torch_version`, `seed`,
    `description`, `op`, named inputs, expected outputs (dtype/shape/values), and optional
    expected error category. Fixture coverage: binary ops/comparisons/promotion/broadcast,
@@ -50,7 +50,7 @@ the fixture runner and is next.
    rows reference the golden-fixture test; Tier 1 unit-tested rows reference real Blood tests;
    symbols only implemented in the removed frontend were downgraded to `researched` with
    `legacy frontend removed; Blood-native implementation pending` notes (Tier 2 done = 0).
-7. Rewrote documentation for the Python-free workflow: README, ARCHITECTURE, DECISIONS
+7. Rewrote documentation for the interpreter-free workflow: README, ARCHITECTURE, DECISIONS
    (ADR-012..015), COMPATIBILITY, CONTRIBUTING, CLAUDE.md, PROGRESS; removed obsolete benchmark
    report that referenced deleted harness; CHANGELOG retains historical notes.
 8. Removed both virtual environments, build artifacts, `__pycache__` directories; fixed two
@@ -69,7 +69,7 @@ the fixture runner and is next.
   differential-tested/fully-validated count as progress (done 99/1,813 = 5.5%); researched
   and designed are not progress.**
 
-## Test and verification results (exact outputs, Python-free PATH)
+## Test and verification results (exact outputs, interpreter-free PATH)
 
 Verification used `PATH=/tmp/nopy-bin` containing symlinks to non-interpreter executables only;
 the interpreter command was absent (`command -v` returned none), confirming the Blood test
@@ -115,6 +115,59 @@ None.
 - `blood lint` advice backlog (154 needless_clone items); no warnings/errors.
 - PyTorch-style RNG stream, performance benchmarks (Section 6) not started; no benchmark
   numbers claimed this session.
+
+## History — dated records (2026-12-29)
+
+### Initial stale-reference search output (recorded before edits, command:
+`git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md'`)
+
+```text
+LIMITATIONS.md:16:| No operator overloading | Native Blood API must use functions/methods (`e.add(a,b)`) | Python frontend provides operators; native API is explicit method-based |
+NON_GOALS.md:28:8. **Python-only runtime computation** — Python modules (`nn`, `optim`, etc.) orchestrate native
+NON_GOALS.md:29:   Blood ops; implementing tensor math in Python is a non-goal.
+PROGRESS.md:19:**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify Python-free
+PROGRESS.md:53:7. Rewrote documentation for the interpreter-free workflow: README, ARCHITECTURE, DECISIONS
+PROGRESS.md:72:## Test and verification results (exact outputs, interpreter-free PATH)
+ROADMAP.md:68:- [x] Python frontend `nn`: Module/Parameter/buffers/state_dict/parameters/modules/hooks-less
+ROADMAP.md:71:- [x] Python `nn.functional`: linear, activations, softmax/log_softmax, MSE/L1/SmoothL1/CE/NLL/
+ROADMAP.md:73:- [ ] Native Blood `nn` package (module system and layers in Blood, not only Python orchestration).
+ROADMAP.md:80:- [x] Python `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW, RMSprop,
+ROADMAP.md:82:- [ ] Python schedulers: not yet implemented.
+ROADMAP.md:86:  LBFGS two-loop recursion; ASGD and Rprop are oracle-matched in the Python frontend).
+ROADMAP.md:121:- [x] Thin Python frontend + ctypes C ABI with status/error propagation.
+ROADMAP.md:123:- [ ] Complete PyTorch-like Python package organization for all documented submodules
+ROADMAP.md:126:- [ ] Python packaging (`pyproject.toml` install with bundled/loaded native library).
+packages/bloodtorch-core/dtype.blood:104:/// PyTorch's default scalar dtype for Python-like scalars.
+packages/bloodtorch-ffi/abi.blood:1:/// C ABI exported for the Python and other-language frontends. All tensor computation
+```
+
+### Second stale-reference search output (after edits, command:
+`git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md'`)
+
+Allowed current matches: `CONTRIBUTING.md` generator note and the required plain non-goal
+statement in `NON_GOALS.md`; all remaining lines are this dated History section recording the
+pre-edit search output.
+
+```text
+CONTRIBUTING.md:25:The fixture generator lives outside this repository at `~/bloodtorch-oracle/`. It needs Python
+NON_GOALS.md:28:8. **Python bindings and Python runtime computation are excluded from this repository.**
+PROGRESS.md:122:`git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md'`)
+PROGRESS.md:125:LIMITATIONS.md:16:| No operator overloading | Native Blood API must use functions/methods (`e.add(a,b)`) | Python frontend provides operators; native API is explicit method-based |
+PROGRESS.md:126:NON_GOALS.md:28:8. **Python-only runtime computation** — Python modules (`nn`, `optim`, etc.) orchestrate native
+PROGRESS.md:127:NON_GOALS.md:29:   Blood ops; implementing tensor math in Python is a non-goal.
+PROGRESS.md:128:PROGRESS.md:19:**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify Python-free
+PROGRESS.md:131:ROADMAP.md:68:- [x] Python frontend `nn`: Module/Parameter/buffers/state_dict/parameters/modules/hooks-less
+PROGRESS.md:132:ROADMAP.md:71:- [x] Python `nn.functional`: linear, activations, softmax/log_softmax, MSE/L1/SmoothL1/CE/NLL/
+PROGRESS.md:133:ROADMAP.md:73:- [ ] Native Blood `nn` package (module system and layers in Blood, not only Python orchestration).
+PROGRESS.md:134:ROADMAP.md:80:- [x] Python `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW, RMSprop,
+PROGRESS.md:135:ROADMAP.md:82:- [ ] Python schedulers: not yet implemented.
+PROGRESS.md:136:ROADMAP.md:86:  LBFGS two-loop recursion; ASGD and Rprop are oracle-matched in the Python frontend).
+PROGRESS.md:137:ROADMAP.md:121:- [x] Thin Python frontend + ctypes C ABI with status/error propagation.
+PROGRESS.md:138:ROADMAP.md:123:- [ ] Complete PyTorch-like Python package organization for all documented submodules
+PROGRESS.md:139:ROADMAP.md:126:- [ ] Python packaging (`pyproject.toml` install with bundled/loaded native library).
+PROGRESS.md:140:packages/bloodtorch-core/dtype.blood:104:/// PyTorch's default scalar dtype for Python-like scalars.
+PROGRESS.md:141:packages/bloodtorch-ffi/abi.blood:1:/// C ABI exported for the Python and other-language frontends. All tensor computation
+```
 
 ## Exact next three tasks
 

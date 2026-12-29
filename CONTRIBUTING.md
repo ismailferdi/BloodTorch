@@ -22,9 +22,9 @@ JSON files. Every fixture records `format_version`, `torch_version` (`2.16.0+cpu
 
 ## Fixture regeneration
 
-The fixture generator lives outside this repository at `~/bloodtorch-oracle/generate_fixtures`
-and uses the pinned test-only oracle environment (`~/BloodTorch/.venv-oracle`, removed from the
-repository after generation; recreate it with the pinned PyTorch 2.16.0+cpu build when needed).
+The fixture generator lives outside this repository at `~/bloodtorch-oracle/`. It needs Python
+and torch 2.16.0+cpu (an external virtual environment; the oracle environment is not part of the
+repository).
 Regenerate fixtures outside the repo and commit the resulting `fixtures/v1/*.json` + `index.json`:
 
 ```sh

@@ -65,25 +65,28 @@ Legend: `[ ]` not started, `[~]` partial/early, `[x]` complete for CPU scope.
 - [ ] Gradient transforms and full `torch.autograd` / `torch.func` surfaces.
 
 ## Phase 5 — Neural networks  [~]
-- [x] Python frontend `nn`: Module/Parameter/buffers/state_dict/parameters/modules/hooks-less
-  traversal/train-eval, Sequential/ModuleList/ModuleDict/ParameterList/ParameterDict, Linear,
-  Bilinear, activations, dropout, Embedding, Flatten/Unflatten, loss modules.
-- [x] Python `nn.functional`: linear, activations, softmax/log_softmax, MSE/L1/SmoothL1/CE/NLL/
-  BCE/KL losses.
-- [ ] Native Blood `nn` package (module system and layers in Blood, not only Python orchestration).
+- [ ] Blood-native `nn`: Module/Parameter/buffers/state_dict/parameters/module traversal/
+  train-eval, Sequential/ModuleList/ModuleDict/ParameterList/ParameterDict, Linear, Bilinear,
+  activations, dropout, Embedding, Flatten/Unflatten, loss modules (legacy frontend
+  implementation removed in complete-v1 Step 1).
+- [ ] Blood-native `nn.functional`: linear, activations, softmax/log_softmax, MSE/L1/SmoothL1/
+  CE/NLL/BCE/KL losses.
+- [ ] Complete Blood-native `nn` package (module system and layers in Blood).
 - [ ] Conv1d/2d/3d, transposed conv, unfold/fold, pooling/adaptive pooling/padding, upsampling/
   pixel shuffle, ChannelShuffle, RNN/LSTM/GRU, MultiheadAttention, Transformer layers,
   BatchNorm/LayerNorm/GroupNorm/InstanceNorm/LocalResponseNorm/RMSNorm, PReLU/ELU/Mish/etc,
   sparse/quantized modules, lazy modules, hooks.
 
 ## Phase 6 — Training framework  [~]
-- [x] Python `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW, RMSprop,
-  Adagrad, Adadelta, Adamax, ASGD, Rprop; param groups; state tracking; state_dict skeleton.
-- [ ] Python schedulers: not yet implemented.
-- [x] Loss functions (functional + module wrappers listed above).
+- [ ] Blood-native `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW,
+  RMSprop, Adagrad, Adadelta, Adamax, ASGD, Rprop; param groups; state tracking; state_dict
+  skeleton (legacy frontend implementation removed in complete-v1 Step 1).
+- [ ] Blood-native schedulers: not yet implemented.
+- [ ] Blood-native loss functions (functional + module wrappers listed above).
 - [ ] Native Blood optimizers and full optimizer/scheduler semantics (closures, maximize,
   complex/float16 states, AMSGrad, foreach/fused, exact NAdam/RAdam/SparseAdam algorithms,
-  LBFGS two-loop recursion; ASGD and Rprop are oracle-matched in the Python frontend).
+  LBFGS two-loop recursion; ASGD and Rprop previously verified against oracle reference values
+  in the removed frontend).
 - [ ] LR schedulers: StepLR/MultiStep/Exponential/Cosine/WarmRestarts/ReduceLROnPlateau/
   OneCycle/Cyclic/Lambda/Sequential/Chained/Warmup.
 - [ ] Data subsystem: Dataset/IterableDataset/DataLoader/samplers/collate/wrappers/workers/
@@ -118,17 +121,18 @@ Legend: `[ ]` not started, `[~]` partial/early, `[x]` complete for CPU scope.
 
 ## Phase 10 — Public interfaces  [~]
 - [x] Native Blood API (Engine methods, module namespaces).
-- [x] Thin Python frontend + ctypes C ABI with status/error propagation.
-- [x] C ABI export header capability (Blood `--emit-header`; header not yet shipped).
-- [ ] Complete PyTorch-like Python package organization for all documented submodules
-  (`autograd`, `func`, `nn`, `optim`, `utils`, `distributed`, `fft`, `linalg`, `sparse`,
-  `distributions`, `serialization`, `compiler`, `profiler`).
-- [ ] Python packaging (`pyproject.toml` install with bundled/loaded native library).
+- [x] Native Blood API + C ABI exports (`bloodtorch.ffi` cdylib, 114 `bt_*` exports) with
+  status/error propagation.
+- [ ] C ABI export header emission (`--emit-header`; header not yet shipped).
+- [ ] Complete Blood-native module organization for all documented submodules (`autograd`,
+  `func`, `nn`, `optim`, `utils`, `distributed`, `fft`, `linalg`, `sparse`, `distributions`,
+  `serialization`, `compiler`, `profiler`).
+- [ ] Packaging of the Blood workspace and C ABI library.
 - [ ] C ABI API reference and C++/LibTorch interoperability layer (thin; no computation in C++).
-- [ ] NumPy interoperability (tensor<->ndarray) — `Tensor.numpy()` currently copies.
+- [ ] Foreign array interoperability (zero-copy where safe).
 
 ## Phase 11 — Compatibility and stabilization  [~]
-- [x] Differential test harness (core ops/autograd: 274 checks passing against PyTorch 2.16.0).
+- [x] Golden-fixture verification (112 fixtures in `fixtures/v1/` matching PyTorch 2.16.0+cpu; `blood test`).
 - [ ] Comprehensive differential suite across full CPU operator/module surface.
 - [ ] Resolve behavioral differences and document every known limitation.
 - [ ] Performance benchmarks and optimization pass with reproducible reports.
