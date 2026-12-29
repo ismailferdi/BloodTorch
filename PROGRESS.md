@@ -24,12 +24,15 @@ honestly in the inventory, not expanded in this session.
 | Tier | Total | researched | designed | implemented | unit-tested | differential-tested | fully-validated | done (impl+) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 950 | 845 | 0 | 0 | 46 | 59 | 0 | 105 (11.1%) |
-| 2 | 452 | 384 | 1 | 3 | 64 | 0 | 0 | 67 (14.8%) |
+| 2 | 452 | 384 | 4 | 0 | 64 | 0 | 0 | 64 (14.2%) |
 | 3 | 411 | 411 | 0 | 0 | 0 | 0 | 0 | 0 (0%) |
 
 - Overall status counts: researched 1,640; unit-tested 110; differential-tested 59;
-  implemented 3; designed 1; excluded 166. **No symbol is fully-validated yet** (edge-case,
-  0-dim/empty/non-contiguous/promotion/error-path matrices are still incomplete per symbol).
+  designed 4; implemented 0; fully-validated 0; excluded 166. **Only
+  implemented/unit-tested/differential-tested/fully-validated count as progress (done = 169/1,813 =
+  9.3%); researched and designed are inventory state, not progress.** No symbol is
+  fully-validated yet (edge-case, 0-dim/empty/non-contiguous/promotion/error-path matrices are
+  still incomplete per symbol).
 - Inventoried modules: torch, nn, nn.functional, optim, optim.lr_scheduler, utils.data,
   autograd, linalg, fft, special, sparse, quantization, distributed, jit, export (+ top-level
   torch.compile row). Docs cross-check: `compat/pytorch_2.16_objects.inv` (18,423 names).
@@ -195,9 +198,11 @@ No Tier boundary/public API/license change is requested at this gate.
 ## Session report (Section 10)
 
 1. **Milestone and inventory counts:** Gate 1 reached after M0 complete and M1–M3 partial;
-   Tier 1 105/950 done (59 differential-tested, 46 unit-tested, 845 researched); Tier 2 67/452
-   done (inherited early frontend subset; paused at gate); Tier 3 0/411; total counted 1,813,
-   excluded 166.
+   Tier 1 105/950 done (59 differential-tested, 46 unit-tested); Tier 2 64/452 done (64
+   unit-tested; 4 designed, 384 researched; inherited early frontend subset, paused at gate);
+   Tier 3 0/411 done (411 researched); total counted 1,813, overall done 169 (9.3%), excluded
+   166. Researched/designed rows are not counted as progress. Source:
+   `python3 tools/inventory/summarize.py` (reads `compat/inventory.csv`).
 2. **Test results:** commands above — `blood check` ok; 42 Blood tests pass; 42 Python tests
    pass; 334 differential checks 0 failures; 60 harness symbols 0 failures; cdylib builds (110
    exports); benchmarks measured and recorded.

@@ -7,7 +7,9 @@ Blood. Python is a thin frontend over a C ABI; it never implements tensor math.
 
 > **Status: pre-alpha / Gate 1 review.** BloodTorch is not a complete PyTorch replacement yet.
 > Tier 1 progress is 105/950 counted CPU public symbols (59 differential-tested, 46 unit-tested);
-> no symbol is fully-validated yet. The workspace contains the Blood core (storage arena, dtypes,
+> Tier 2 is 64/452 done (64 unit-tested; 4 designed classes are not usable for training); Tier 3
+> is 0/411. Overall done is 169/1,813 (9.3%); researched/designed rows are not counted as
+> progress and no symbol is fully-validated yet. The workspace contains the Blood core (storage arena, dtypes,
 > promotion, shapes/strides, byte encoding), a dispatch registry for creation/elementwise/
 > reductions, elementwise/reduction/view/matmul operators, first-order autograd with per-storage
 > version counters and in-place ops, independent RNG, a 114-function C ABI, and an early Python
@@ -17,7 +19,7 @@ Blood. Python is a thin frontend over a C ABI; it never implements tensor math.
 
 Reference target: **PyTorch 2.16.0** (CPU), pinned in
 [`tools/compatibility/pytorch_2.16.0.json`](tools/compatibility/pytorch_2.16.0.json).
-Toolchain: **Blood 0.0.26** (pinned in `package.blood`).
+Toolchain: **Blood 0.0.26** (pinned in `workspace.blood`).
 
 ## Install and build
 
@@ -124,6 +126,10 @@ for them.
 
 ## Status summary (generated from inventory.csv)
 
+Only `implemented`, `unit-tested`, `differential-tested`, and `fully-validated` count as done;
+`researched` and `designed` are inventory states, not progress. Regenerated with
+`python3 tools/inventory/summarize.py` from `compat/inventory.csv`.
+
 <!-- BEGIN INVENTORY STATUS -->
 # Compatibility Status Summary
 
@@ -138,7 +144,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 | Tier | Total | not-researched | researched | designed | implemented | unit-tested | differential-tested | fully-validated | excluded | Done (implemented+) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 950 | 0 | 845 | 0 | 0 | 46 | 59 | 0 | 0 | 105 |
-| 2 | 452 | 0 | 384 | 1 | 3 | 64 | 0 | 0 | 0 | 67 |
+| 2 | 452 | 0 | 384 | 4 | 0 | 64 | 0 | 0 | 0 | 64 |
 | 3 | 411 | 0 | 411 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## By module (counted CPU public symbols)
@@ -154,7 +160,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 | torch.linalg | 45 | 45 | 0 | 0 | 0 |
 | torch.nn | 178 | 149 | 29 | 0 | 0 |
 | torch.nn.functional | 155 | 139 | 16 | 0 | 0 |
-| torch.optim | 21 | 7 | 10 | 0 | 3 |
+| torch.optim | 21 | 7 | 10 | 0 | 0 |
 | torch.optim.lr_scheduler | 18 | 18 | 0 | 0 | 0 |
 | torch.quantization | 89 | 89 | 0 | 0 | 0 |
 | torch.sparse | 14 | 14 | 0 | 0 | 0 |

@@ -11,7 +11,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 | Tier | Total | not-researched | researched | designed | implemented | unit-tested | differential-tested | fully-validated | excluded | Done (implemented+) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 950 | 0 | 845 | 0 | 0 | 46 | 59 | 0 | 0 | 105 |
-| 2 | 452 | 0 | 384 | 1 | 3 | 64 | 0 | 0 | 0 | 67 |
+| 2 | 452 | 0 | 384 | 4 | 0 | 64 | 0 | 0 | 0 | 64 |
 | 3 | 411 | 0 | 411 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## By module (counted CPU public symbols)
@@ -27,7 +27,7 @@ Generated from `compat/inventory.csv` by `tools/inventory/summarize.py`.
 | torch.linalg | 45 | 45 | 0 | 0 | 0 |
 | torch.nn | 178 | 149 | 29 | 0 | 0 |
 | torch.nn.functional | 155 | 139 | 16 | 0 | 0 |
-| torch.optim | 21 | 7 | 10 | 0 | 3 |
+| torch.optim | 21 | 7 | 10 | 0 | 0 |
 | torch.optim.lr_scheduler | 18 | 18 | 0 | 0 | 0 |
 | torch.quantization | 89 | 89 | 0 | 0 | 0 |
 | torch.sparse | 14 | 14 | 0 | 0 | 0 |
