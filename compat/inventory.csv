@@ -1326,22 +1326,22 @@ torch.nn.functional,unfold,function,2,true,false,researched,,
 torch.nn.functional,upsample,function,2,true,true,researched,,deprecated in reference build
 torch.nn.functional,upsample_bilinear,function,2,true,true,researched,,deprecated in reference build
 torch.nn.functional,upsample_nearest,function,2,true,true,researched,,deprecated in reference build
-torch.optim,ASGD,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,Python optimizer over native ops
-torch.optim,Adadelta,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,Python optimizer over native ops
+torch.optim,ASGD,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,Adadelta,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
 torch.optim,Adafactor,class,2,true,false,researched,,
-torch.optim,Adagrad,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,Python optimizer over native ops
-torch.optim,Adam,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_adam_adamw,Python optimizer over native ops
-torch.optim,AdamW,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_adam_adamw,Python optimizer over native ops
-torch.optim,Adamax,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,Python optimizer over native ops
-torch.optim,LBFGS,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_lbfgs_not_implemented,step raises NotImplementedError; two-loop recursion not implemented
+torch.optim,Adagrad,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,Adam,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,AdamW,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,Adamax,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,LBFGS,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_lbfgs_not_implemented,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
 torch.optim,Muon,class,2,true,false,researched,,
-torch.optim,NAdam,class,2,true,false,implemented,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,inherits Adam step; exact algorithm not yet implemented
+torch.optim,NAdam,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_unimplemented_optimizers_raise,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
 torch.optim,Optimizer,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_param_groups,Python optimizer over native ops
-torch.optim,RAdam,class,2,true,false,implemented,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,inherits Adam step; exact algorithm not yet implemented
-torch.optim,RMSprop,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,Python optimizer over native ops
-torch.optim,Rprop,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,Python optimizer over native ops
-torch.optim,SGD,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_sgd_momentum,Python optimizer over native ops
-torch.optim,SparseAdam,class,2,true,false,implemented,tests/python/test_optim.py::TestOptim.test_other_optimizers_step,inherits Adam step; exact algorithm not yet implemented
+torch.optim,RAdam,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_unimplemented_optimizers_raise,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
+torch.optim,RMSprop,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,Rprop,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,SGD,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,SparseAdam,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_unimplemented_optimizers_raise,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
 torch.optim,functional,module,2,true,false,researched,,
 torch.optim,lr_scheduler,module,2,true,false,researched,,
 torch.optim,preserve_state_dtype_on_load,function,2,true,false,researched,,

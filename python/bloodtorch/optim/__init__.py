@@ -313,6 +313,8 @@ class Adamax(Optimizer):
                         self.state[key] = st
                     st["step"] += 1
                     t = st["step"]
+                    if group["maximize"]:
+                        grad = -grad
                     if wd != 0:
                         grad = grad + wd * p
                     m = st["exp_avg"] * b1 + grad * (1.0 - b1)
@@ -369,11 +371,21 @@ class NAdam(Adam):
         self.momentum_decay = momentum_decay
         self.decoupled_weight_decay = decoupled_weight_decay
 
+    def step(self, closure=None):
+        raise NotImplementedError(
+            "NAdam exact update rule is not implemented in BloodTorch; this class is not "
+            "usable for training yet (status: designed)")
+
 
 class RAdam(Adam):
     def __init__(self, params, lr: float = 1e-3, betas=(0.9, 0.999), eps: float = 1e-8,
                  weight_decay: float = 0.0):
         super().__init__(params, lr=lr, betas=betas, eps=eps, weight_decay=weight_decay)
+
+    def step(self, closure=None):
+        raise NotImplementedError(
+            "RAdam exact update rule is not implemented in BloodTorch; this class is not "
+            "usable for training yet (status: designed)")
 
 
 class Rprop(Optimizer):
@@ -394,22 +406,26 @@ class Rprop(Optimizer):
                     key = id(p)
                     st = self.state.get(key)
                     if st is None:
-                        st = {"step": 0, "prev": bt.zeros_like(p), "step_size": bt.full(tuple(p.shape), lr, dtype=p.dtype)}
+                        st = {
+                            "step": 0,
+                            "prev": bt.zeros_like(p),
+                            "step_size": bt.full(tuple(p.shape), lr, dtype=p.dtype),
+                        }
                         self.state[key] = st
                     st["step"] += 1
-                    sign = grad * st["prev"]
-                    # simplification using sign product comparisons via masks
+                    prev = st["prev"]
                     ss = st["step_size"]
-                    pos = (sign > 0).to(p.dtype)
-                    neg = (sign < 0).to(p.dtype)
-                    new_ss = bt.minimum(ss * (pos * eta_plus + (1.0 - pos) * 1.0) * (neg * eta_minus + (1.0 - neg) * 1.0), bt.tensor(step_max, dtype=p.dtype))
-                    new_ss = bt.maximum(new_ss, bt.tensor(step_min, dtype=p.dtype))
-                    grad_sign = (grad > 0).to(p.dtype) - (grad < 0).to(p.dtype)
-                    delta = -grad_sign * new_ss
-                    delta = delta * (1.0 - neg)
-                    new_p = p + delta
-                    st["step_size"] = new_ss * (1.0 - neg) + pos * new_ss + (1.0 - pos) * (1.0 - neg) * new_ss
-                    st["prev"] = grad * (1.0 - neg)
+                    prod = grad * prev
+                    pos = (prod > 0).to(p.dtype)
+                    neg = (prod < 0).to(p.dtype)
+                    eq = (prod == 0).to(p.dtype)
+                    factor = pos * eta_plus + neg * eta_minus + eq * 1.0
+                    new_ss = bt.clamp(ss * factor, step_min, step_max)
+                    grad_eff = grad * (1.0 - neg)
+                    gsign = bt.sign(grad_eff)
+                    new_p = p - gsign * new_ss
+                    st["step_size"] = new_ss
+                    st["prev"] = grad_eff
                     _assign(p, new_p)
         return loss
 
@@ -432,19 +448,20 @@ class LBFGS(Optimizer):
 
 class ASGD(Optimizer):
     def __init__(self, params, lr: float = 1e-2, lambd: float = 1e-4, alpha: float = 0.75,
-                 t0: float = 1e6, weight_decay: float = 0.0):
+                 t0: float = 1e6, weight_decay: float = 0.0, foreach=None,
+                 maximize: bool = False, differentiable: bool = False, capturable: bool = False):
+        _ = foreach, differentiable, capturable
         super().__init__(params, dict(lr=lr, lambd=lambd, alpha=alpha, t0=t0,
-                                      weight_decay=weight_decay))
-        self._n = 0
+                                      weight_decay=weight_decay, maximize=maximize))
 
     def step(self, closure=None):
         loss = closure() if closure is not None else None
-        self._n += 1
         with bt.no_grad():
             for group in self.param_groups:
-                lr, lambd, alpha, t0, wd = (group["lr"], group["lambd"], group["alpha"],
-                                            group["t0"], group["weight_decay"])
-                mu = 1.0 / max(1.0, t0 / self._n - 1.0) ** alpha
+                lr, lambd, alpha, t0 = (group["lr"], group["lambd"], group["alpha"],
+                                        group["t0"])
+                wd = group["weight_decay"]
+                maximize = group["maximize"]
                 for p in group["params"]:
                     grad = p.grad
                     if grad is None:
@@ -452,22 +469,33 @@ class ASGD(Optimizer):
                     key = id(p)
                     st = self.state.get(key)
                     if st is None:
-                        st = {"step": 0, "eta": p.clone(), "mu": 1.0}
+                        st = {"step": 0, "eta": float(lr), "mu": 1.0, "ax": bt.zeros_like(p)}
                         self.state[key] = st
                     st["step"] += 1
+                    step = st["step"]
+                    if maximize:
+                        grad = -grad
                     if wd != 0:
-                        grad = grad + wd * p
-                    eta = st["eta"] * (1.0 - lambd * lr) - lr * grad
-                    new_p = p - eta * lr
-                    avg = p * (1.0 - mu) + new_p * mu
-                    st["eta"] = eta
-                    st["mu"] = mu
+                        grad = grad + p * wd
+                    eta = st["eta"]
+                    mu = st["mu"]
+                    new_p = p * (1.0 - lambd * eta) - grad * eta
+                    if mu != 1.0:
+                        ax = st["ax"]
+                        st["ax"] = ax + (new_p - ax) * mu
+                    else:
+                        st["ax"] = new_p.clone()
+                    st["eta"] = lr / ((1.0 + lambd * lr * step) ** alpha)
+                    st["mu"] = 1.0 / max(1.0, step - t0)
                     _assign(p, new_p)
         return loss
 
 
 class SparseAdam(Adam):
-    pass
+    def step(self, closure=None):
+        raise NotImplementedError(
+            "SparseAdam sparse-gradient update rule is not implemented in BloodTorch; this "
+            "class is not usable for training yet (status: designed)")
 
 
 __all__ = [

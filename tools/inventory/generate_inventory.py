@@ -249,24 +249,27 @@ for n, (tn, prefix) in F_REFS.items():
 # torch.optim
 OPT_REFS = {
     "Optimizer": "test_param_groups",
-    "SGD": "test_sgd_momentum",
-    "Adam": "test_adam_adamw",
-    "AdamW": "test_adam_adamw",
-    "RMSprop": "test_other_optimizers_step",
-    "Adagrad": "test_other_optimizers_step",
-    "Adadelta": "test_other_optimizers_step",
-    "Adamax": "test_other_optimizers_step",
-    "ASGD": "test_other_optimizers_step",
-    "Rprop": "test_other_optimizers_step",
+    "SGD": "test_reference_matches_oracle",
+    "Adam": "test_reference_matches_oracle",
+    "AdamW": "test_reference_matches_oracle",
+    "RMSprop": "test_reference_matches_oracle",
+    "Adagrad": "test_reference_matches_oracle",
+    "Adadelta": "test_reference_matches_oracle",
+    "Adamax": "test_reference_matches_oracle",
+    "ASGD": "test_reference_matches_oracle",
+    "Rprop": "test_reference_matches_oracle",
 }
 for n, tn in OPT_REFS.items():
-    add("torch.optim", n, "unit-tested", PYT + "test_optim.py::TestOptim." + tn,
-        "Python optimizer over native ops")
+    note = ("Python optimizer over native ops"
+            if n == "Optimizer"
+            else "matches PyTorch oracle over 3-step f64 quadratic reference")
+    add("torch.optim", n, "unit-tested", PYT + "test_optim.py::TestOptim." + tn, note)
 for n in ["NAdam", "RAdam", "SparseAdam"]:
-    add("torch.optim", n, "implemented", PYT + "test_optim.py::TestOptim.test_other_optimizers_step",
-        "inherits Adam step; exact algorithm not yet implemented")
+    add("torch.optim", n, "designed",
+        PYT + "test_optim.py::TestOptim.test_unimplemented_optimizers_raise",
+        "exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError")
 add("torch.optim", "LBFGS", "designed", PYT + "test_optim.py::TestOptim.test_lbfgs_not_implemented",
-    "step raises NotImplementedError; two-loop recursion not implemented")
+    "exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError")
 
 # torch.autograd
 for n in ["backward", "grad", "no_grad", "enable_grad", "set_grad_enabled", "inference_mode"]:
