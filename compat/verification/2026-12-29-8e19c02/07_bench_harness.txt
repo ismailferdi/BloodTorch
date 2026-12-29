@@ -1,0 +1,4 @@
+BENCH elementwise_ms=2.961
+BENCH reduction_ms=1.744
+BENCH matmul_ms=17.339
+BENCH mlp_train_ms=13.210

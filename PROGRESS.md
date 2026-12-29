@@ -143,6 +143,31 @@ None.
 - ADR-016..019 recorded in DECISIONS.md; CONTRIBUTING/README/COMPATIBILITY updated for M0
   workflow.
 
+### M0 verification — 2026-12-29-8e19c02
+
+Full outputs saved in `compat/verification/2026-12-29-8e19c02/` (one file per command).
+Commit verified: `8e19c02` (M0 implementation commit; evidence committed immediately after).
+
+| Command | Output file | Exit | Key result |
+|---|---|---|---|
+| `blood check` | `01_blood_check.txt` | 0 | `ok: check` |
+| `blood test` | `02_blood_test.txt` | 0 | picked 52, executed 7, passed 52, failed 0, skipped 0, refused 0, cached 45 |
+| `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` | `03_blood_build.txt` | 0 | `ok: built bloodtorch.ffi -> build/libbloodtorch.so` |
+| `nm -D build/libbloodtorch.so \| grep -c ' bt_'` | `04_nm_exports.txt` | 0 | 114 exports |
+| `sh tools/check_fixtures.sh` | `05_fixtures_sha256.txt` | 0 | 113 checksum lines, 113 `: OK` |
+| `blood lint` | `06_blood_lint.txt` | 0 | 154 advice lines; 0 errors |
+| `blood run bloodtorch.bench.main` | `07_bench_harness.txt` | 0 | elementwise 2.961 ms, reduction 1.744 ms, matmul 17.339 ms, mlp 13.210 ms |
+| `blood run tools/check_completion.blood` | `08_checker.txt` | 1 | OVERALL FAIL: criteria 1,3,8 FAIL (no fully-validated rows yet; benchmark 10x target FAIL); 2,4,5,6,7,9 PASS |
+| `blood run tools/inventory/summarize.blood` | `09_blood_summarize.txt` | 0 | summary regenerated |
+| `blood run tools/gen_abi_exports.blood` | `10_gen_abi_exports.txt` | 0 | `compat/abi_exports.txt` regenerated |
+
+Checker output counts (from saved `08_checker.txt` / `compat/completion_report.txt`):
+inventory rows 1979; non-excluded not fully-validated 1813; fully-validated 0; excluded rows
+166 with 0 bad notes; Tier 1 total 950 (researched 851, unit-tested 40,
+differential-tested 59, fully-validated 0); Tier 2 total 452 (researched 452); Tier 3 total
+411 (researched 411). Benchmark report current-state check PASS; `performance_target_10x`
+FAIL with reported ratios in `compat/benchmarks_2026-12-29.md`.
+
 ### Checker status at M0
 
 `blood run tools/check_completion.blood` currently exits 1 (expected; library incomplete).
