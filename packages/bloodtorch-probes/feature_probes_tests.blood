@@ -1,0 +1,122 @@
+/// Compiled probes verifying the Blood 0.0.26 language features used by BloodTorch's design.
+namespace bloodtorch.probes
+
+@derive(Copy, Eq, std.Show)
+pub struct Point { pub x: i64, pub y: i64 }
+
+@derive(Copy, Eq)
+pub enum Mode { Fast, Slow { factor: u64 } }
+
+pub trait Scale {
+    fn scaled(v: u64) -> u64;
+}
+
+@derive(Copy)
+pub struct Doubler {}
+
+impl Scale for Doubler {
+    fn scaled(v: u64) -> u64 { v * 2u64 }
+}
+
+/// Generic helper with explicit ownership conventions.
+pub fn map_pair<T: std.Copy>(a: T, b: T, f: (T, T) -> T from { f }) -> T {
+    f(a, b)
+}
+
+/// Ownership probe: read borrow, exclusive borrow, move transfer.
+pub fn mutate_and_consume(move v: Vec<u64>, move tail: Vec<u64>) -> Vec<u64> {
+    for i in 0..v.len() { v[i] += 1u64 }
+    for x in move tail { v.push(move x) }
+    v
+}
+
+/// Result/Option/failure probe.
+pub fn checked_div(a: i64, b: i64) -> i64 fails { bloodtorch.core.BtError } {
+    if b == 0i64 { fail bloodtorch.core.BtError.InvalidArgument }
+    a / b
+}
+
+/// Shared-storage probe: view slices of one owned buffer (the Engine arena pattern).
+pub fn view_sum(buf: Vec<f64>) -> f64 {
+    let head = buf.view_of()
+    let half = head.len() / 2u64
+    let a = head[0..half]
+    let b = head[half..]
+    let total: f64 = 0.0
+    for x in a { total += x }
+    for x in b { total += x }
+    total
+}
+
+/// Parallel/thread probe using the structured concurrency API.
+pub fn parallel_sum(n: u64) -> u64 needs { std.tasks.Tasks } {
+    let parts = std.tasks.for_n_bounded<u64>(n, 4u64, { i => i + 1u64 })
+    let total: u64 = 0u64
+    for x in parts { total += x }
+    total
+}
+
+test "structs enums generics and traits" {
+    let p = Point { x: 1i64, y: 2i64 }
+    assert p.x == 1i64 && p.y == 2i64
+    let m: Mode = .Slow { factor: 3u64 }
+    assert m is .Slow { factor: 3u64 }
+    assert map_pair<u64>(2u64, 3u64, { a, b => a * b }) == 6u64
+    assert Doubler.scaled(21u64) == 42u64
+}
+
+test "ownership and move conventions" {
+    let a: Vec<u64> = [1u64, 2u64]
+    let b: Vec<u64> = [3u64]
+    let out = mutate_and_consume(move a, move b)
+    assert out.len() == 3u64 && out[0] == 2u64 && out[2] == 3u64
+}
+
+test "option result failures" {
+    let ok = checked_div(10i64, 2i64)?
+    assert ok == 5i64
+    let bad = try checked_div(1i64, 0i64)
+    assert bad.is_err()
+    let o: Option<u64> = .Some(7u64)
+    let v = o ?? 0u64
+    assert v == 7u64
+}
+
+test "closures inline trailing and capturing" {
+    let base: u64 = 10u64
+    let xs: Vec<u64> = [1u64, 2u64, 3u64]
+    let ys = xs.map { x => x + base }
+    assert ys[2] == 13u64
+    let doubler: fn(u64) -> u64 = { x => x * 2u64 }
+    assert doubler(4u64) == 8u64
+}
+
+test "owned buffer views and bounds behavior" {
+    let buf: Vec<f64> = [1.0, 2.0, 3.0, 4.0]
+    assert view_sum(buf) == 10.0
+}
+
+test "structured concurrency and parallel primitive" {
+    provide { std.tasks.PoolTasks } {
+        assert parallel_sum(4u64) == 10u64
+        scope {
+            let task = fork { 42u64 }
+            assert task.join_ok() == 42u64
+        }
+    }
+}
+
+test "atomics mutex and refcounted shared" {
+    let counter = std.sync.Atomic.new<u64>(0u64)
+    counter.fetch_add(1u64, .Relaxed)
+    assert counter.load(.SeqCst) == 1u64
+    let m = std.sync.Mutex.new<u64>(5u64)
+    m.with { mut v => v += 1u64 }
+    assert m.with { v => v } == 6u64
+    let inner = std.sync.Mutex.into_inner(move m)
+    assert inner == 6u64
+    let shared = std.sync.Shared.new<std.sync.Mutex<u64>>(std.sync.Mutex.new<u64>(9u64))
+    let got = std.sync.Shared.with_mutex(shared, { v => v })
+    assert got == 9u64
+    std.sync.Shared.release_mutex(move shared)
+}

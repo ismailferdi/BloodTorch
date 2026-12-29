@@ -50,7 +50,9 @@ class set_grad_enabled:
 
     def __exit__(self, exc_type, exc, tb):
         h = _context.default_engine()
-        prev = _grad_enabled_state.pop() if len(_grad_enabled_state) > 1 else True
+        if len(_grad_enabled_state) > 1:
+            _grad_enabled_state.pop()
+        prev = _grad_enabled_state[-1] if _grad_enabled_state else True
         _n.set_grad_enabled(h, prev)
         return False
 

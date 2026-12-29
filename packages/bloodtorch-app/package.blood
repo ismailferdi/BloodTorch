@@ -1,0 +1,8 @@
+Package {
+    name: "bloodtorch.app"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "bloodtorch.core", source: .Path { path: "../bloodtorch-core" } }
+        Dep { name: "bloodtorch.engine", source: .Path { path: "../bloodtorch-engine" } }
+    ]
+}

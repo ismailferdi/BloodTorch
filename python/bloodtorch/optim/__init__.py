@@ -186,8 +186,6 @@ class AdamW(Adam):
                     grad = p.grad
                     if grad is None:
                         continue
-                    if wd != 0:
-                        p = p * (1.0 - lr * wd)
                     key = id(p)
                     st = self.state.get(key)
                     if st is None:
@@ -204,7 +202,8 @@ class AdamW(Adam):
                     st["exp_avg_sq"] = v
                     m_hat = m / (1.0 - b1 ** t)
                     v_hat = v / (1.0 - b2 ** t)
-                    new_p = p - lr * m_hat / (v_hat.sqrt() + eps)
+                    base = p * (1.0 - lr * wd) if wd != 0 else p
+                    new_p = base - lr * m_hat / (v_hat.sqrt() + eps)
                     _assign(p, new_p)
         return loss
 

@@ -9,21 +9,21 @@ tested state after every change and update `PROGRESS.md` when you finish a sessi
 blood check
 blood test                     # Blood unit/integration tests (29 currently)
 blood lint                     # no errors; advice backlog tracked in PROGRESS.md
-blood run main                 # native Blood vertical-slice example
-blood build bloodtorch --emit cdylib -o build/libbloodtorch.so
+blood run bloodtorch.app.main                 # native Blood vertical-slice example
+blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so
 ```
 
 Python frontend tests (no PyTorch required):
 
 ```sh
 PYTHONPATH=python python3 -m unittest discover -s tests/python
-# or with the workspace venv: PYTHONPATH=python .venv/bin/python -m unittest discover -s tests/python
+# or with the workspace venv: PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python
 ```
 
 Differential tests against the pinned reference PyTorch (optional, requires `torch==2.16.0+cpu`):
 
 ```sh
-PYTHONPATH=python .venv/bin/python tests/compatibility/diff_core.py
+PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py
 ```
 
 Always rebuild the cdylib after changing Blood code before running Python tests.

@@ -92,3 +92,43 @@ a date.
   against PyTorch, then add SIMD/parallel paths behind runtime detection with scalar fallback.
 - Consequences: Slower than PyTorch today; optimization must pass existing tests and be
   benchmarked before/after.
+
+## ADR-010 — Workspace split with one Blood package per subsystem (2026-12-29)
+
+- Context: The project spans core types, tensor metadata, autograd, dispatch, engine, FFI and an
+  app. A single package at the repository root became hard to keep dependency boundaries
+  explicit.
+- Decision: Convert to a Blood workspace (`workspace.blood`, toolchain root-only `0.0.26`) with
+  packages `bloodtorch.core`, `bloodtorch.tensor`, `bloodtorch.autograd`,
+  `bloodtorch.engine`, `bloodtorch.ffi`, `bloodtorch.app`, `bloodtorch.probes`; each lists
+  explicit `.Path` deps. `bloodtorch.dispatch` will be added when the registry lands in M1.
+- Consequences: `blood check`/`blood test` cover the whole workspace; commands target package
+  names (`blood build bloodtorch.ffi`, `blood run bloodtorch.app.main`). Dependencies are
+  acyclic: core -> tensor -> autograd -> engine -> ffi/app.
+
+## ADR-011 — Pinned oracle environment and generated inventory (2026-12-29)
+
+- Context: Compatibility claims need a reproducible reference and auditable symbol statuses.
+- Decision: Install `torch==2.16.0+cpu` (revision `3136e671b6655d0fc6b0ac390914ce030fdb473c`,
+  release 2026-12-17) into `.venv-oracle/` (ignored, test-only). Generate
+  `compat/inventory.csv` from `tools/inventory/generate_inventory.py` by introspecting the
+  listed public modules, cross-checking documented names against the official Sphinx inventory
+  `compat/pytorch_2.16_objects.inv` (docs version 2.16), and mapping implemented symbols to real
+  test references. `tools/inventory/summarize.py` regenerates status tables in README.md and
+  COMPATIBILITY.md.
+- Consequences: Private/undocumented and accelerator-only rows are excluded from completion
+  counts; every implemented+ symbol has a validated `test_ref`. `bloodtorch.ffi` has no
+  runtime dependency on PyTorch.
+
+## ADR-012 — Numerical tolerances and gradient policy (2026-12-29)
+
+- Context: Kernels currently compute floating arithmetic in f64 and cast to output dtype; own
+  reduction order can differ from PyTorch.
+- Decision: Differential tolerances: f64 `rtol=1e-7, atol=1e-12` (tests may use stricter 1e-9
+  for simple ops); f32 `rtol=1e-5, atol=1e-5` (current binary/matmul tests use up to 1e-4/1e-5
+  in diff_core — to be tightened as dtype-native kernels land); f16/bf16 `rtol=1e-2` with
+  justified `atol` once differential tests are added (currently they are not differentially
+  tested, so no compatibility claim is made). Gradient checks compare against central finite
+  differences in f64 (`eps=1e-6`, tolerance 1e-5) and against the oracle.
+- Consequences: Statuses remain `differential-tested` rather than `fully-validated` until edge
+  cases, promotion behavior and error categories are covered per symbol.

@@ -1,5 +1,6 @@
 .blood/
 .venv/
+.venv-oracle/
 __pycache__/
 *.pyc
 *.so

@@ -554,6 +554,15 @@ class ParameterDict(Module):
                 self._parameters[k] = v
                 object.__setattr__(self, k, v)
 
+    def __getitem__(self, key):
+        return self._parameters[key]
+
+    def __len__(self):
+        return len(self._parameters)
+
+    def __iter__(self):
+        return iter(self._parameters)
+
 
 __all__ = [
     "Module", "Parameter", "Sequential", "ModuleList", "ModuleDict", "ParameterList",

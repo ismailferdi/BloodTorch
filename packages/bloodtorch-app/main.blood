@@ -1,6 +1,6 @@
 /// BloodTorch native Blood frontend example: the vertical slice from the project brief.
 /// Run with `blood run main`.
-namespace bloodtorch
+namespace bloodtorch.app
 
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, bloodtorch.core.BtError } {
     let e = bloodtorch.engine.Engine.new()

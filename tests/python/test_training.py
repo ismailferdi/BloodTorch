@@ -51,7 +51,45 @@ class TestTraining(unittest.TestCase):
         params = list(model.named_parameters())
         self.assertEqual([n for n, _ in params], ["0.weight", "0.bias", "2.weight", "2.bias"])
         self.assertEqual(len(model.state_dict()), 4)
-        self.assertEqual(len(model(x=None) if False else list(model.parameters())), 4)
+        ml = nn.ModuleList([nn.Linear(2, 2), nn.ReLU()])
+        self.assertEqual(len(ml), 2)
+        md = nn.ModuleDict({"a": nn.Linear(2, 2)})
+        self.assertEqual(len(md), 1)
+        pl = nn.ParameterList([nn.Parameter(bt.ones(2))])
+        self.assertEqual(len(pl), 1)
+        pd = nn.ParameterDict({"p": nn.Parameter(bt.ones(2))})
+        self.assertEqual(len(pd), 1)
+        self.assertIsNotNone(pd["p"])
+
+    def test_misc_modules(self):
+        x = bt.tensor([[1.0, 2.0], [3.0, 4.0]])
+        for mod in [nn.Identity(), nn.Sigmoid(), nn.LeakyReLU(0.1), nn.GELU(),
+                    nn.Softmax(dim=-1), nn.LogSoftmax(dim=-1)]:
+            out = mod(x)
+            self.assertEqual(out.shape, (2, 2))
+        self.assertEqual(nn.Flatten(start_dim=0)(bt.ones(2, 3)).shape, (6,))
+        un = nn.Unflatten(1, (2, 2))
+        self.assertEqual(un(bt.ones(2, 4)).shape, (2, 2, 2))
+        b = nn.Bilinear(2, 2, 3)
+        self.assertEqual(b(x, x).shape, (2, 3))
+        emb = nn.Sequential(nn.Identity(), nn.ReLU())
+        self.assertEqual(emb(x).shape, (2, 2))
+
+    def test_loss_modules(self):
+        a = bt.tensor([1.0, 2.0])
+        b = bt.tensor([1.0, 3.0])
+        self.assertGreater(nn.MSELoss()(a, b).item(), 0.0)
+        self.assertGreater(nn.L1Loss()(a, b).item(), 0.0)
+        self.assertGreater(nn.SmoothL1Loss()(a, b).item(), 0.0)
+        logits = bt.tensor([[1.0, 0.0], [0.0, 1.0]])
+        target = bt.tensor([0, 1], dtype=bt.int64)
+        self.assertLess(nn.CrossEntropyLoss()(logits, target).item(), 0.5)
+        logp = nn.functional.log_softmax(logits, dim=-1)
+        self.assertGreater(nn.NLLLoss()(logp, target).item(), 0.0)
+        p = bt.tensor([0.7, 0.3])
+        t = bt.tensor([1.0, 0.0])
+        self.assertGreater(nn.BCELoss()(p, t).item(), 0.0)
+        self.assertGreater(nn.KLDivLoss()(p.log(), bt.tensor([0.9, 0.1])).item(), 0.0)
 
     def test_embedding(self):
         emb = nn.Embedding(5, 3)

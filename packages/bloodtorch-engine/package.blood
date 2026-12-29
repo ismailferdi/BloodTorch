@@ -1,0 +1,9 @@
+Package {
+    name: "bloodtorch.engine"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "bloodtorch.core", source: .Path { path: "../bloodtorch-core" } }
+        Dep { name: "bloodtorch.tensor", source: .Path { path: "../bloodtorch-tensor" } }
+        Dep { name: "bloodtorch.autograd", source: .Path { path: "../bloodtorch-autograd" } }
+    ]
+}

@@ -38,6 +38,22 @@ class TestCreationAndMetadata(unittest.TestCase):
         self.assertEqual(bt.zeros_like(bt.zeros(2, 2)).shape, (2, 2))
         self.assertEqual(bt.ones_like(bt.zeros(2, 2)).sum().item(), 4.0)
 
+    def test_misc_api(self):
+        self.assertTrue(bt.is_tensor(bt.zeros(1)))
+        self.assertFalse(bt.is_tensor([1.0]))
+        self.assertEqual(bt.get_default_dtype(), bt.float32)
+        bt.set_default_dtype(bt.float64)
+        bt.set_default_dtype(bt.float32)
+        self.assertEqual(bt.as_tensor([1.0, 2.0]).tolist(), [1.0, 2.0])
+        self.assertEqual(bt.empty(2, 2).shape, (2, 2))
+        x = bt.tensor([[1.0, 2.0]], dtype=bt.float64)
+        self.assertEqual(bt.zeros_like(x).tolist(), [[0.0, 0.0]])
+        self.assertEqual(bt.ones_like(x).tolist(), [[1.0, 1.0]])
+        self.assertEqual(bt.full_like(x, 3.0).tolist(), [[3.0, 3.0]])
+        self.assertEqual(str(bt.device("cpu")), "cpu")
+        self.assertTrue(bt.float is bt.float32 and bt.long is bt.int64 and bt.half is bt.float16)
+        self.assertTrue(bt.cfloat is bt.complex64 and bt.cdouble is bt.complex128)
+
     def test_dtype_cast(self):
         a = bt.tensor([1.7, -2.9])
         i = a.long()
@@ -160,6 +176,22 @@ class TestAutograd(unittest.TestCase):
         z = (x * x)
         self.assertFalse(z.detach().requires_grad)
         self.assertTrue(z.requires_grad)
+
+    def test_autograd_module_apis(self):
+        x = bt.tensor([2.0], requires_grad=True)
+        with bt.enable_grad():
+            y = (x * x).sum()
+        with bt.inference_mode():
+            z = x * x
+        self.assertFalse(z.requires_grad)
+        g = bt.autograd.grad(y, x)
+        self.assertEqual(g[0].tolist(), [4.0])
+        y2 = (x * x).sum()
+        bt.autograd.backward(y2)
+        self.assertEqual(x.grad.tolist(), [8.0])
+        with bt.set_grad_enabled(False):
+            w = x * x
+        self.assertFalse(w.requires_grad)
 
     def test_gradient_accumulation(self):
         x = bt.tensor([2.0, 3.0], requires_grad=True)

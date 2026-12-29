@@ -1,0 +1,12 @@
+Workspace {
+    members: [
+        "packages/bloodtorch-core",
+        "packages/bloodtorch-tensor",
+        "packages/bloodtorch-autograd",
+        "packages/bloodtorch-engine",
+        "packages/bloodtorch-ffi",
+        "packages/bloodtorch-app",
+        "packages/bloodtorch-probes",
+    ]
+    toolchain: "0.0.26"
+}

@@ -8,6 +8,7 @@ from __future__ import annotations
 import builtins as _b
 
 from . import _native, autograd
+from ._native import BloodTorchError
 from .dtype import resolve as _resolve_dtype
 from .dtype import (
     dtype, bool, uint8, int8, int16, int32, int64, float16, bfloat16, float32, float64,
@@ -49,7 +50,7 @@ def seed() -> int:
     # of reseeding; we draw the seed from the generator itself).
     h = _context.default_engine()
     import os
-    s = int.from_bytes(os.urandom(8), "little") & 0xFFFFFFFFFFFFFFFF
+    s = _b.int.from_bytes(os.urandom(8), "little") & 0xFFFFFFFFFFFFFFFF
     _native.manual_seed(h, s)
     return s
 

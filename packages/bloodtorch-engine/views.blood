@@ -163,7 +163,7 @@ pub fn Engine.unsqueeze(
 ) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
     let r = t.rank()
     let target = r + 1u64
-    let d = bloodtorch.core.normalize_dim(if dim < 0i64 { dim - 1i64 } else { dim }, target)?
+    let d = bloodtorch.core.normalize_dim(dim, target)?
     let new_shape = Vec.with_capacity<i64>(target)
     let new_strides = Vec.with_capacity<i64>(target)
     let stride_here = if d < r { t.shape[d] * t.strides[d] } else { 1i64 }

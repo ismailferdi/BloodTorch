@@ -7,12 +7,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `blood check` — typecheck and ownership check (auto-syncs disk).
 - `blood test` — run Blood tests; `blood test -k <substring>` filters, `--list` lists.
 - `blood lint` — soundness/style lints (currently non-blocking `needless_clone` advice remains).
-- `blood run main` — run the native Blood vertical-slice example.
-- `blood build bloodtorch --emit cdylib -o build/libbloodtorch.so` — build the native library
+- `blood run bloodtorch.app.main` — run the native Blood vertical-slice example.
+- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` — build the native library
   used by the Python frontend; rebuild after any `.blood` change before Python tests.
 - `PYTHONPATH=python python3 -m unittest discover -s tests/python` — Python frontend tests
   (no PyTorch required).
-- `PYTHONPATH=python .venv/bin/python tests/compatibility/diff_core.py` — optional differential
+- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` — optional differential
   tests against the pinned PyTorch 2.16.0+cpu reference in `.venv`.
 - `python3 tools/codegen/gen_ffi.py` — regenerate `ffi/ops.blood` after changing the operator
   wrapper manifest.

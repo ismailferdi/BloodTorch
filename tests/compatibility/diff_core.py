@@ -237,6 +237,8 @@ def test_views():
         ("unsqueeze0", bt.tensor(vals).unsqueeze(0), torch.tensor(vals).unsqueeze(0)),
         ("unsqueeze1", bt.tensor(vals).unsqueeze(1), torch.tensor(vals).unsqueeze(1)),
         ("unsqueeze2", bt.tensor(vals).unsqueeze(2), torch.tensor(vals).unsqueeze(2)),
+        ("unsqueeze_neg1", bt.tensor(vals).unsqueeze(-1), torch.tensor(vals).unsqueeze(-1)),
+        ("unsqueeze_neg2", bt.tensor(vals).unsqueeze(-2), torch.tensor(vals).unsqueeze(-2)),
         ("squeeze", bt.tensor(vals).unsqueeze(0).squeeze(), torch.tensor(vals).unsqueeze(0).squeeze()),
         ("contiguous", bt.tensor(vals).t().contiguous(), torch.tensor(vals).t().contiguous()),
         ("clone", bt.tensor(vals).t().clone(), torch.tensor(vals).t().clone()),
@@ -332,9 +334,68 @@ def test_autograd():
         [1.0, 2.0, 3.0, 4.0], bt.float64, torch.float64, 1e-9, "grad_perm"))
 
 
+
+def test_comparisons():
+    af = [-2.0, 0.0, 3.0, float("nan")]
+    bf = [-1.0, 0.0, 2.0, 1.0]
+    for op in ["eq", "ne", "lt", "le", "gt", "ge"]:
+        def run_cmp(op=op):
+            bres = getattr(bt, op)(bt.tensor(af, dtype=bt.float64), bt.tensor(bf, dtype=bt.float64))
+            tres = getattr(torch, op)(torch.tensor(af, dtype=torch.float64), torch.tensor(bf, dtype=torch.float64))
+            compare_tensor(f"cmp_f64_{op}", bres, tres, rtol=0, atol=0)
+        run(f"comparison_f64_{op}", run_cmp)
+    ai = [-3, 0, 5]
+    bi = [-2, 0, 7]
+    for op in ["eq", "ne", "lt", "le", "gt", "ge"]:
+        def run_icmp(op=op):
+            compare_tensor(f"cmp_i64_{op}",
+                           getattr(bt, op)(bt.tensor(ai, dtype=bt.int64), bt.tensor(bi, dtype=bt.int64)),
+                           getattr(torch, op)(torch.tensor(ai, dtype=torch.int64), torch.tensor(bi, dtype=torch.int64)),
+                           rtol=0, atol=0)
+        run(f"comparison_i64_{op}", run_icmp)
+    ba = [True, True, False]
+    bb = [True, False, False]
+    for op in ["eq", "ne", "lt", "le", "gt", "ge"]:
+        def run_bcmp(op=op):
+            compare_tensor(f"cmp_bool_{op}",
+                           getattr(bt, op)(bt.tensor(ba), bt.tensor(bb)),
+                           getattr(torch, op)(torch.tensor(ba), torch.tensor(bb)),
+                           rtol=0, atol=0)
+        run(f"comparison_bool_{op}", run_bcmp)
+    # broadcasting comparisons
+    run("comparison_broadcast", lambda: compare_tensor(
+        "cmp_broadcast",
+        bt.gt(bt.tensor([[1.0], [3.0]]), bt.tensor([2.0, 0.0])),
+        torch.gt(torch.tensor([[1.0], [3.0]]), torch.tensor([2.0, 0.0])),
+        rtol=0, atol=0))
+
+
+def test_error_paths():
+    # Shape mismatch / invalid reshape / invalid dim / non-differentiable errors.
+    e = bt.zeros(2, 3)
+    for name, fn in [
+        ("reshape_bad_numel", lambda: e.reshape(4, 2)),
+        ("bad_dim", lambda: bt.sum(e, dim=5)),
+        ("broadcast_mismatch", lambda: bt.add(bt.zeros(2, 3), bt.zeros(2, 2))),
+        ("int_requires_grad", lambda: bt.tensor([1, 2], requires_grad=True)),
+    ]:
+        global CHECKS
+        CHECKS += 1
+        threw = False
+        try:
+            fn()
+        except bt.BloodTorchError as exc:
+            threw = True
+            if exc.code == 0:
+                fail(name, "error without status code")
+        except Exception:
+            threw = True
+        if not threw:
+            fail(name, "BloodTorch did not raise")
+
 def main():
     for fn in [test_promotion, test_creation, test_binary, test_unary, test_reductions,
-               test_views, test_matmul, test_autograd]:
+               test_views, test_matmul, test_autograd, test_comparisons, test_error_paths]:
         fn()
     print(f"differential checks: {CHECKS}, failures: {len(FAILURES)}")
     for f in FAILURES[:40]:
