@@ -355,6 +355,20 @@ remaining matches are the dated History records above.
   `tier 3 total=411 done=0 researched=411`.
 - Result: summary tool and direct count agree on every number (no differences).
 
+## Branch head evidence — 2026-12-29
+
+- Branch head evidence commit: `49d6456` (`49d64561f4d8cad998310ea05913809074b6da34`),
+  pushed to `origin/complete-v1`.
+- Documentation-exception removal commit: `c9ef655`; Python reference timer moved out of the
+  repository in commit `fb7528f` to `~/bloodtorch-oracle/bench/pytorch_bench.py`
+  (SHA-256 `ec7cc54901fe4b04699c24e8ba813cadabd15da92f9293d337ab58dc9f4e3b92`, unchanged).
+- Fresh verification evidence: `compat/verification/2026-12-29-c9ef655/` contains
+  `00_python_grep.txt`, `00_python_files_find.txt` (no `*.py` files in repository), and
+  `01`–`13` outputs for all commands run on branch head `c9ef655`.
+- Checker: `blood run tools/check_completion.blood` exits 1; expected failures remain criteria
+  1 (1813 non-excluded symbols not fully-validated), 3 (1813 rows with disallowed status), and
+  8 (10x performance target FAIL; report existence/current state PASS). All other criteria pass.
+
 ## Exact next three tasks
 
 1. Complete Tier 1 fixture generation and Blood implementation in priority order: advanced
