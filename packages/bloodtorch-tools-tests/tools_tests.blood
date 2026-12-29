@@ -44,11 +44,9 @@ test "completion checker writes report in skip-spawn mode" {
     provide { std.sys.Host } {
         let argv: Vec<str> = ["blood", "run", "tools/check_completion.blood", "--", "--skip-spawn"]
         let r = run_cmd(argv)?
-        let report = std.sys.Fs.read_text("compat/completion_report.txt")?
-        assert report.contains("BloodTorch Completion Report")
-        assert report.contains("Criterion 1")
-        assert report.contains("OVERALL:")
-        let _ = r
+        assert r.stdout.contains("BloodTorch Completion Report")
+        assert r.stdout.contains("Criterion 1")
+        assert r.stdout.contains("OVERALL:")
     }
 }
 
@@ -74,7 +72,7 @@ test "benchmark harness runs and emits all four benchmarks" {
         let entries = std.sys.Fs.list("compat")?
         let latest = ""
         for e in entries {
-            if e.name.starts_with("benchmarks_") && e.name.ends_with(".md") {
+            if e.name.starts_with("benchmarks_") && e.name.ends_with(".md") && !e.name.ends_with("_superseded.md") {
                 latest = e.name.clone()
             }
         }

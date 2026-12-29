@@ -237,7 +237,7 @@ priv fn run_check(
     let entries = std.sys.Fs.list("compat")?
     let candidates: Vec<str> = Vec.new()
     for e in entries {
-        if e.name.starts_with("benchmarks_") && e.name.ends_with(".md") {
+        if e.name.starts_with("benchmarks_") && e.name.ends_with(".md") && !e.name.ends_with("_superseded.md") {
             candidates.push(e.name.clone())
         }
     }
@@ -287,7 +287,7 @@ priv fn run_check(
     let all_ok = inv_ok && refs_ok && test_ok && check_ok && lint_ok && checksum_ok &&
         abi_ok && example_ok && bench_exists && bench_current && bench_perf_ok && tools_ok && spawn_ok
     report.push("OVERALL: ${flag(all_ok)}\n")
-    std.sys.write_text("compat/completion_report.txt", report)?
+    if !skip_spawn { std.sys.write_text("compat/completion_report.txt", report)? }
     std.sys.Stdio.write_out(report)?
     all_ok
 }

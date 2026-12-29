@@ -39,6 +39,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { bloodtorch.core.BtError, std
         let c = e.mul(a, b)?
         let t1 = std.perf.now_ns()
         t_mul.push(t1 - t0)
+        std.sys.Stdio.write_out("BENCH_RAW elementwise_ns=${t1 - t0}\n")?
         let _ = c
     }
     std.sys.Stdio.write_out("BENCH elementwise_ms=${ms(median(mut t_mul))}\n")?
@@ -50,6 +51,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { bloodtorch.core.BtError, std
         let s = e.sum(a)?
         let t1 = std.perf.now_ns()
         t_sum.push(t1 - t0)
+        std.sys.Stdio.write_out("BENCH_RAW reduction_ns=${t1 - t0}\n")?
         let _ = s
     }
     std.sys.Stdio.write_out("BENCH reduction_ms=${ms(median(mut t_sum))}\n")?
@@ -63,6 +65,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { bloodtorch.core.BtError, std
         let c = e.matmul(ma, mb)?
         let t1 = std.perf.now_ns()
         t_mm.push(t1 - t0)
+        std.sys.Stdio.write_out("BENCH_RAW matmul_ns=${t1 - t0}\n")?
         let _ = c
     }
     std.sys.Stdio.write_out("BENCH matmul_ms=${ms(median(mut t_mm))}\n")?
@@ -105,6 +108,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { bloodtorch.core.BtError, std
         }
         let t1 = std.perf.now_ns()
         t_mlp.push(t1 - t0)
+        std.sys.Stdio.write_out("BENCH_RAW mlp_train_ns=${t1 - t0}\n")?
     }
     std.sys.Stdio.write_out("BENCH mlp_train_ms=${ms(median(mut t_mlp))}\n")?
     0u8

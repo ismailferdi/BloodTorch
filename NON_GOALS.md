@@ -31,3 +31,10 @@ completion counts with documented reasons. They are also tagged in `compat/inven
 
 Domain libraries (torchvision/torchaudio equivalents) are Tier 4 and deferred until core
 stability; they will be separate packages.
+
+## Deliberate repository exception
+
+`tools/bench/pytorch_bench.py` is the sole exception to the Blood-only repository rule. It
+exists only to measure PyTorch 2.16.0+cpu reference timings for benchmark comparison; it is not
+library code, is never imported by BloodTorch, and no fixture, inventory, or library logic
+depends on it.
