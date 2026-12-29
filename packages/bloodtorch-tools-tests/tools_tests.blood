@@ -1,0 +1,88 @@
+/// Tests for the Blood-native repository tooling (M0).
+namespace bloodtorch.tools_tests
+
+priv fn run_cmd(
+    argv: Vec<str>,
+) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0])
+    for k in 1..argv.len() { std.sys.arg(mut cmd, argv[k].clone()) }
+    std.sys.Process.run_status(cmd)?
+}
+
+priv fn is_zero(out: std.sys.Output) -> bool {
+    match out.status {
+        std.sys.Exit.Code { code } => code == 0u8
+        _ => false
+    }
+}
+
+test "inventory summarizer and ABI export generator run" {
+    provide { std.sys.Host } {
+        let a: Vec<str> = ["blood", "run", "tools/inventory/summarize.blood"]
+        let ra = run_cmd(a)?
+        assert is_zero(ra)
+        let summary = std.sys.Fs.read_text("compat/status_summary.md")?
+        assert summary.contains("Generated from `compat/inventory.csv` by `tools/inventory/summarize.blood`.")
+        assert summary.contains("Counted CPU public symbols")
+
+        let b: Vec<str> = ["blood", "run", "tools/gen_abi_exports.blood"]
+        let rb = run_cmd(b)?
+        assert is_zero(rb)
+        let exports = std.sys.Fs.read_text("compat/abi_exports.txt")?
+        let n: u64 = 0u64
+        for line in exports.lines() {
+            if !line.is_empty() {
+                assert line.starts_with("bt_")
+                n += 1u64
+            }
+        }
+        assert n == 114u64
+    }
+}
+
+test "completion checker writes report in skip-spawn mode" {
+    provide { std.sys.Host } {
+        let argv: Vec<str> = ["blood", "run", "tools/check_completion.blood", "--", "--skip-spawn"]
+        let r = run_cmd(argv)?
+        let report = std.sys.Fs.read_text("compat/completion_report.txt")?
+        assert report.contains("BloodTorch Completion Report")
+        assert report.contains("Criterion 1")
+        assert report.contains("OVERALL:")
+        let _ = r
+    }
+}
+
+test "fixture checksum shell check passes" {
+    provide { std.sys.Host } {
+        let argv: Vec<str> = ["sh", "tools/check_fixtures.sh"]
+        let r = run_cmd(argv)?
+        assert is_zero(r)
+        assert r.stdout.contains(": OK")
+    }
+}
+
+test "benchmark harness runs and emits all four benchmarks" {
+    provide { std.sys.Host } {
+        let argv: Vec<str> = ["blood", "run", "bloodtorch.bench.main"]
+        let r = run_cmd(argv)?
+        assert is_zero(r)
+        assert r.stdout.contains("BENCH elementwise_ms=")
+        assert r.stdout.contains("BENCH reduction_ms=")
+        assert r.stdout.contains("BENCH matmul_ms=")
+        assert r.stdout.contains("BENCH mlp_train_ms=")
+
+        let entries = std.sys.Fs.list("compat")?
+        let latest = ""
+        for e in entries {
+            if e.name.starts_with("benchmarks_") && e.name.ends_with(".md") {
+                latest = e.name.clone()
+            }
+        }
+        assert !latest.is_empty()
+        let report = std.sys.Fs.read_text("compat/${latest}")?
+        assert report.contains("- source_hash:")
+        assert report.contains("- torch_version: `2.16.0+cpu`")
+        assert report.contains("performance_target_10x:")
+        assert report.contains("MLP training loop")
+    }
+}

@@ -5,11 +5,10 @@
 dtypes, dispatch, kernels, autograd, RNG, neural-network/training components and the C ABI are
 implemented in Blood. There are no scripting-language bindings in the repository.
 
-> **Status: in progress (branch `complete-v1`).** Not a complete PyTorch replacement yet.
-> Tier 1 has 99/950 counted CPU public symbols done (59 differential-tested by golden fixtures,
-> 40 unit-tested); Tier 2 has 0/452 done; Tier 3 has 0/411 done. Overall 99/1,813 (5.5%) done.
-> Researched/designed rows are not progress and no symbol is fully-validated yet. See
-> [PROGRESS.md](PROGRESS.md), [COMPATIBILITY.md](COMPATIBILITY.md) and `compat/inventory.csv`.
+> **Status:** tracked mechanically. Run `blood run tools/check_completion.blood`; the machine
+> checker writes `compat/completion_report.txt` and exits 0 only when every completion criterion
+> passes. Inventory status tables below are generated from `compat/inventory.csv` by
+> `tools/inventory/summarize.blood`; counts are not maintained by hand in this file.
 
 Reference target: **PyTorch 2.16.0+cpu**, release 2026-12-17, upstream revision
 `3136e671b6655d0fc6b0ac390914ce030fdb473c`. Toolchain: **Blood 0.0.26**, pinned in
@@ -65,7 +64,12 @@ Run `blood run bloodtorch.app.main` to print `x.grad = [2.0, 4.0, 6.0]`.
 - `fixtures/v1/` — versioned JSON fixtures generated from PyTorch 2.16.0+cpu.
 - `compat/inventory.csv` — compatibility inventory; `tools/inventory/summarize.blood` is the
   Blood-native summary tool that regenerates status tables in README/COMPATIBILITY.
-- `tools/inventory/summarize.blood` — inventory summary generator.
+- `tools/inventory/summarize.blood` — Blood-native inventory summary generator.
+- `tools/gen_abi_exports.blood` — regenerates `compat/abi_exports.txt` from `@export` source.
+- `tools/check_completion.blood` — machine completion checker (writes
+  `compat/completion_report.txt`).
+- `packages/bloodtorch-bench` — native benchmark harness (`blood run bloodtorch.bench.main`).
+- `packages/bloodtorch-tools-tests` — tests for repository tooling.
 
 ## Not yet implemented
 
@@ -83,7 +87,8 @@ and [ROADMAP.md](ROADMAP.md).
   exact next tasks.
 - [DECISIONS.md](DECISIONS.md) — architecture decision records.
 - [COMPATIBILITY.md](COMPATIBILITY.md) — PyTorch compatibility inventory and statuses.
-- [CONTRIBUTING.md](CONTRIBUTING.md) — build, test, fixture regeneration and extension workflow.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — build, test, checker, fixture regeneration and
+  extension workflow.
 - [CHANGELOG.md](CHANGELOG.md) — notable changes (historical notes retained).
 
 ## Status summary (generated from inventory.csv)

@@ -12,6 +12,7 @@ pub struct FixtureTensor {
 @derive(std.Json)
 pub struct Fixture {
     pub format_version: u64
+    pub generator_version: str
     pub torch_version: str
     pub seed: u64
     pub description: str
@@ -24,6 +25,7 @@ pub struct Fixture {
 @derive(std.Json)
 pub struct FixtureIndex {
     pub format_version: u64
+    pub generator_version: str
     pub torch_version: str
     pub fixtures: Vec<str>
 }
@@ -585,12 +587,14 @@ test "golden fixtures reproduce PyTorch 2.16.0 CPU" {
         let idx_text = std.sys.Fs.read_text("fixtures/v1/index.json")?
         let idx = std.json.decode<FixtureIndex>(idx_text)?
         assert idx.format_version == 1u64
+        assert idx.generator_version.len() > 0u64
         assert idx.torch_version == "2.16.0+cpu"
         for name in idx.fixtures {
             let path = "fixtures/v1/${name}"
             let txt = std.sys.Fs.read_text(path)?
             let fx = std.json.decode<Fixture>(txt)?
             assert fx.format_version == 1u64
+            assert fx.generator_version == idx.generator_version
             assert fx.torch_version == idx.torch_version
             let e = bloodtorch.engine.Engine.new()
             if fx.error != "" {

@@ -15,8 +15,9 @@
   main paths, float32 promotion, int64 arithmetic, bool logic, broadcasting, dimensions/
   keepdim, non-contiguous-transition views, creation parameters, 13 autograd expressions, and
   4 error categories.
-- Output format: JSON format version 1. Each `fixtures/v1/<name>.json` has the fields
-  `format_version` (`1`), `torch_version`, `seed`, `description`, `op`, `inputs`, `outputs`,
+- Output format: JSON format version 1, generator version `1.1.0`. Each
+  `fixtures/v1/<name>.json` has the fields `format_version` (`1`), `generator_version`,
+  `torch_version`, `seed`, `description`, `op`, `inputs`, `outputs`,
   `error`. `fixtures/v1/index.json` lists `format_version`, `torch_version`, and the ordered
   `fixtures` file names.
 - Counts: 112 fixture files plus `index.json` (113 JSON files).

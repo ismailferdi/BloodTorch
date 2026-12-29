@@ -7,7 +7,7 @@ names). Blood toolchain **0.0.26**, skill snapshot **v0.0.26**. Machine-readable
 `compat/inventory.csv` + `compat/inventory_meta.json`. Status tables are generated from
 `compat/inventory.csv` by the Blood-native tool `tools/inventory/summarize.blood`. Golden
 fixtures live in `fixtures/v1/` (JSON format v1, generated outside the repository from the
-pinned oracle; 112 fixtures).
+pinned oracle; the fixture set is enumerated in `fixtures/v1/index.json`).
 
 Only `implemented`, `unit-tested`, `differential-tested`, and `fully-validated` count as
 progress/done; `researched` and `designed` are inventory states and are not counted as progress.
@@ -47,7 +47,7 @@ No symbol is `fully-validated` yet.
 ## Validated behaviors
 
 The golden-fixture test `packages/bloodtorch-fixtures/fixture_tests.blood` loads every JSON
-fixture in `fixtures/v1/` (112 fixtures) and checks native Blood results against recorded
+fixture listed in `fixtures/v1/index.json` and checks native Blood results against recorded
 PyTorch 2.16.0+cpu outputs (tolerances per DECISIONS.md ADR-012). Coverage includes:
 
 - binary arithmetic/comparisons (float64, float32 promotion, int64, broadcasting),

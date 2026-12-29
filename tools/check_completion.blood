@@ -1,0 +1,293 @@
+/// BloodTorch completion checker (Section 0 criteria). Writes compat/completion_report.txt
+/// and exits 0 only when every criterion passes.
+namespace bloodtorch.tools.check_completion
+
+priv fn parse_csv_line(line: str) -> Vec<str> {
+    let fields: Vec<str> = Vec.new()
+    let cur: str = ""
+    let in_quotes = false
+    for i in 0..line.len() {
+        let b = line.byte(i)
+        if b == 34u8 { in_quotes = !in_quotes }
+        else if b == 44u8 && !in_quotes {
+            fields.push(cur.clone())
+            cur = ""
+        } else { cur.push(line[i..i + 1u64]) }
+    }
+    fields.push(cur)
+    fields
+}
+
+priv fn status_index(s: str) -> i64 {
+    match s {
+        "researched" => 0i64
+        "designed" => 1i64
+        "implemented" => 2i64
+        "unit-tested" => 3i64
+        "differential-tested" => 4i64
+        "fully-validated" => 5i64
+        "blocked" => 6i64
+        "excluded" => 7i64
+        _ => -1i64
+    }
+}
+
+priv fn exit_zero(out: std.sys.Output) -> bool {
+    match out.status {
+        std.sys.Exit.Code { code } => code == 0u8
+        _ => false
+    }
+}
+
+priv fn run_cmd(
+    argv: Vec<str>,
+) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0])
+    for k in 1..argv.len() { std.sys.arg(mut cmd, argv[k].clone()) }
+    std.sys.Process.run_status(cmd)?
+}
+
+priv fn shell(script: str) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let argv: Vec<str> = ["sh", "-c", script.clone()]
+    run_cmd(argv)?
+}
+
+priv fn approve_note(note: str) -> bool {
+    note.contains("private/undocumented") || note.contains("accelerator-only") ||
+        note.contains("deprecated and removed in 2.16.0")
+}
+
+priv fn flag(pass: bool) -> str { if pass { "PASS" } else { "FAIL" } }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let args = std.os.args()
+    let skip_spawn = false
+    for a in args { if a == "--skip-spawn" { skip_spawn = true } }
+    let ok = try { run_check(skip_spawn)? } catch {
+        std.sys.IoError { .. } => {
+            let _ = std.sys.Stdio.eprintln("check_completion: I/O error")
+            false
+        }
+        std.Malformed { .. } => {
+            let _ = std.sys.Stdio.eprintln("check_completion: malformed input")
+            false
+        }
+    }
+    if ok { 0u8 } else { 1u8 }
+}
+
+priv fn run_check(
+    skip_spawn: bool,
+) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let report: str = ""
+    report.push("BloodTorch Completion Report\n")
+    report.push("checker: tools/check_completion.blood\n")
+    report.push("skip_spawn: $skip_spawn\n\n")
+
+    // ---- inventory checks -------------------------------------------------
+    let csv = std.sys.Fs.read_text("compat/inventory.csv")?
+    let lines = csv.lines()
+    let total_rows: u64 = 0u64
+    let non_validated: u64 = 0u64
+    let disallowed: u64 = 0u64
+    let excluded_rows: u64 = 0u64
+    let bad_excluded: u64 = 0u64
+    let fully_rows: u64 = 0u64
+    let bad_refs: u64 = 0u64
+    let counts: Vec<u64> = Vec.filled<u64>(24u64, 0u64)
+    let tier_totals: Vec<u64> = Vec.filled<u64>(3u64, 0u64)
+    let tier_done: Vec<u64> = Vec.filled<u64>(3u64, 0u64)
+    let first = true
+    let refs: Vec<str> = Vec.new()
+    for line in lines {
+        if line.is_empty() { continue }
+        if first { first = false; continue }
+        let f = parse_csv_line(line)
+        if f.len() < 9u64 { continue }
+        total_rows += 1u64
+        let tier = f[3]
+        let status = f[6]
+        let test_ref = f[7]
+        let notes = f[8]
+        let si = status_index(status)
+        let is_excluded = status == "excluded"
+        if is_excluded {
+            excluded_rows += 1u64
+            if notes.is_empty() || !approve_note(notes) { bad_excluded += 1u64 }
+        } else {
+            if status != "fully-validated" { non_validated += 1u64 }
+            if status == "fully-validated" { fully_rows += 1u64 }
+        }
+        if status == "blocked" || status == "researched" || status == "designed" ||
+            status == "implemented" || status == "unit-tested" ||
+            status == "differential-tested" {
+            disallowed += 1u64
+        }
+        if tier == "1" || tier == "2" || tier == "3" {
+            let ti: u64 = if tier == "1" { 0u64 } else if tier == "2" { 1u64 } else { 2u64 }
+            tier_totals[ti] += 1u64
+            if si >= 0i64 { counts[ti * 8u64 + si.to_u64()] += 1u64 }
+            if status == "fully-validated" { tier_done[ti] += 1u64 }
+        }
+        if status == "fully-validated" {
+            refs.push(test_ref.clone())
+            let sep = test_ref.find("::") ?? 0u64
+            if sep == 0u64 { bad_refs += 1u64 }
+            else {
+                let path = test_ref[..sep].clone()
+                let tname = test_ref[sep + 2u64..].clone()
+                let exists = std.sys.Fs.exists(path)?
+                if !exists { bad_refs += 1u64 }
+                else {
+                    let tf = std.sys.Fs.read_text(path)?
+                    if !tf.contains(tname) { bad_refs += 1u64 }
+                }
+            }
+        }
+    }
+    let inv_ok = non_validated == 0u64 && bad_excluded == 0u64 && disallowed == 0u64 &&
+        bad_refs == 0u64
+    report.push("== Criterion 1: counted symbols fully-validated ==\n")
+    report.push("inventory_rows=$total_rows non_excluded_not_fully_validated=$non_validated fully_validated=$fully_rows\n")
+    report.push("result: ${flag(non_validated == 0u64)}\n\n")
+    report.push("== Criterion 2: excluded rows approved notes ==\n")
+    report.push("excluded_rows=$excluded_rows bad_excluded_notes=$bad_excluded\n")
+    report.push("result: ${flag(bad_excluded == 0u64)}\n\n")
+    report.push("== Criterion 3: no disallowed statuses ==\n")
+    report.push("rows_with_disallowed_status=$disallowed\n")
+    report.push("result: ${flag(disallowed == 0u64)}\n\n")
+
+    // ---- item 4 test refs + latest blood test -----------------------------
+    let refs_ok = bad_refs == 0u64
+    let test_ok = true
+    let check_ok = true
+    let lint_ok = true
+    let test_tail = ""
+    let lint_tail = ""
+    let spawn_ok = true
+    if !skip_spawn {
+        let tc = run_cmd(["blood", "check"])?
+        check_ok = exit_zero(tc) && tc.stdout.contains("ok: check")
+        let tt = run_cmd(["blood", "test"])?
+        test_ok = exit_zero(tt) && tt.stdout.contains("failed=0")
+        test_tail = tt.stdout.trim().clone()
+        let tl = run_cmd(["blood", "lint"])?
+        lint_ok = exit_zero(tl) && !tl.stdout.contains("error lint") && !tl.stderr.contains("error lint")
+        lint_tail = tl.stderr.trim().clone()
+    }
+    report.push("== Criterion 4: fully-validated test_refs and latest blood test ==\n")
+    report.push("bad_test_refs=$bad_refs blood_test_passed=${flag(test_ok)}\n")
+    report.push("result: ${flag(refs_ok && test_ok)}\n\n")
+
+    // ---- item 5 fixtures + checksums -------------------------------------
+    let checksum_ok = true
+    let checksum_ok_lines: u64 = 0u64
+    let checksum_total_lines: u64 = 0u64
+    if !skip_spawn {
+        let sc = run_cmd(["sha256sum", "-c", "fixtures/checksums.sha256"])?
+        checksum_ok = exit_zero(sc) && !sc.stdout.contains("FAILED")
+        for l in sc.stdout.lines() {
+            if l.ends_with(": OK") { checksum_ok_lines += 1u64 }
+        }
+        let cs = std.sys.Fs.read_text("fixtures/checksums.sha256")?
+        for l in cs.lines() { if !l.is_empty() { checksum_total_lines += 1u64 } }
+        checksum_ok = checksum_ok && checksum_ok_lines == checksum_total_lines &&
+            checksum_total_lines > 0u64
+    } else {
+        checksum_ok = false
+    }
+    report.push("== Criterion 5: fixtures pass and checksums verify ==\n")
+    report.push("checksum_ok_lines=$checksum_ok_lines checksum_total_lines=$checksum_total_lines\n")
+    report.push("result: ${flag(checksum_ok)}\n\n")
+
+    // ---- item 6 C ABI build + exports ------------------------------------
+    let abi_ok = false
+    let export_count: u64 = 0u64
+    let exports_match = false
+    if !skip_spawn {
+        let gen = run_cmd(["blood", "run", "tools/gen_abi_exports.blood"])?
+        let bld = run_cmd(["blood", "build", "bloodtorch.ffi", "--emit", "cdylib", "-o", "build/libbloodtorch.so"])?
+        let nm = shell("nm -D build/libbloodtorch.so | grep ' T bt_' | awk '{print $3}' | LC_ALL=C sort")?
+        let actual = nm.stdout.trim().clone()
+        let expected_text = std.sys.Fs.read_text("compat/abi_exports.txt")?
+        let expected = expected_text.trim().clone()
+        exports_match = exit_zero(gen) && exit_zero(bld) && exit_zero(nm) && actual == expected
+        for l in actual.lines() { if l.starts_with("bt_") { export_count += 1u64 } }
+        abi_ok = exports_match && export_count > 0u64
+    }
+    report.push("== Criterion 6: C ABI builds and exports match compat/abi_exports.txt ==\n")
+    report.push("export_count=$export_count exports_match=${flag(exports_match)}\n")
+    report.push("result: ${flag(abi_ok)}\n\n")
+
+    // ---- item 7 examples --------------------------------------------------
+    let example_ok = false
+    if !skip_spawn {
+        let ex = run_cmd(["blood", "run", "bloodtorch.app.main"])?
+        let expected_out = std.sys.Fs.read_text("compat/example_expected.txt")?
+        example_ok = exit_zero(ex) && ex.stdout.trim() == expected_out.trim()
+    }
+    report.push("== Criterion 7: Blood example output matches recorded expected output ==\n")
+    report.push("result: ${flag(example_ok)}\n\n")
+
+    // ---- item 8 benchmark report current state + 10x target --------------
+    let bench_exists = false
+    let bench_current = false
+    let bench_perf_ok = false
+    let bench_file = ""
+    let entries = std.sys.Fs.list("compat")?
+    let candidates: Vec<str> = Vec.new()
+    for e in entries {
+        if e.name.starts_with("benchmarks_") && e.name.ends_with(".md") {
+            candidates.push(e.name.clone())
+        }
+    }
+    candidates.sort()
+    if candidates.len() > 0u64 {
+        bench_exists = true
+        bench_file = candidates[candidates.len() - 1u64].clone()
+        let btxt = std.sys.Fs.read_text("compat/${bench_file}")?
+        let head = ""
+        if !skip_spawn {
+            let h = shell("(printf '%s\\n' workspace.blood; find packages -type f -name '*.blood' | sort) | xargs sha256sum | sha256sum | cut -d' ' -f1")?
+            head = h.stdout.trim().clone()
+        }
+        let bv = run_cmd(["blood", "--version"])?
+        bench_current = head.len() > 0u64 &&
+            btxt.contains("- source_hash: `${head}`") &&
+            btxt.contains("- torch_version: `2.16.0+cpu`") &&
+            btxt.contains(bv.stdout.trim()) &&
+            btxt.contains("performance_target_10x:")
+        bench_perf_ok = bench_current && btxt.contains("performance_target_10x: **PASS**")
+    }
+    report.push("== Criterion 8: benchmark report exists and generated in current state ==\n")
+    report.push("benchmark_file=$bench_file exists=${flag(bench_exists)} current_state=${flag(bench_current)} target_10x=${flag(bench_perf_ok)}\n")
+    report.push("result: ${flag(bench_exists && bench_current && bench_perf_ok)}\n\n")
+
+    // ---- item 9 blood check/test/lint + checker ---------------------------
+    report.push("== Criterion 9: blood check/test/lint and checker passed on final commit ==\n")
+    report.push("blood_check=${flag(check_ok)} blood_test=${flag(test_ok)} blood_lint=${flag(lint_ok)}\n")
+    report.push("blood_test_tail: $test_tail\n")
+    report.push("blood_lint_tail: $lint_tail\n")
+    let tools_ok = check_ok && test_ok && lint_ok && !skip_spawn
+    report.push("result: ${flag(tools_ok)}\n\n")
+
+    // ---- counts by tier/status -------------------------------------------
+    report.push("== Inventory counts by tier and status ==\n")
+    let status_names: Vec<str> = ["researched", "designed", "implemented", "unit-tested",
+                                  "differential-tested", "fully-validated", "blocked", "excluded"]
+    for t in 0..3u64 {
+        report.push("tier_${t + 1u64}: total=${tier_totals[t]} fully_validated=${tier_done[t]} ")
+        for k in 0..8u64 {
+            report.push("${status_names[k]}=${counts[t * 8u64 + k]} ")
+        }
+        report.push("\n")
+    }
+    report.push("\n")
+
+    let all_ok = inv_ok && refs_ok && test_ok && check_ok && lint_ok && checksum_ok &&
+        abi_ok && example_ok && bench_exists && bench_current && bench_perf_ok && tools_ok && spawn_ok
+    report.push("OVERALL: ${flag(all_ok)}\n")
+    std.sys.write_text("compat/completion_report.txt", report)?
+    std.sys.Stdio.write_out(report)?
+    all_ok
+}

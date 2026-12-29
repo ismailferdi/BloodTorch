@@ -20,6 +20,24 @@ Golden fixture tests (`packages/bloodtorch-fixtures/fixture_tests.blood`) read `
 JSON files. Every fixture records `format_version`, `torch_version` (`2.16.0+cpu`), `seed`,
 `description`, `op`, inputs, expected outputs, and optional error category.
 
+## Milestone tooling (M0)
+
+- `blood run tools/inventory/summarize.blood` — regenerates status tables from
+  `compat/inventory.csv` (`compat/status_summary.md` and README/COMPATIBILITY markers).
+- `blood run tools/gen_abi_exports.blood` — regenerates `compat/abi_exports.txt` from
+  `@export("bt_...")` declarations in `packages/bloodtorch-ffi`.
+- `blood run tools/check_completion.blood` — machine completion checker for Section 0 criteria;
+  writes `compat/completion_report.txt`, exits 0 only when all criteria pass. `--skip-spawn`
+  performs only static inventory checks (used by tooling tests).
+- `blood run bloodtorch.bench.main` — native benchmark harness for elementwise, reduction,
+  matmul, and a small MLP training loop. External comparison against PyTorch uses the oracle
+  environment and writes `compat/benchmarks_<date>.md` with raw timings, ratios, source hash,
+  and environment metadata.
+- `packages/bloodtorch-tools-tests` contains Blood tests for the summarizer, ABI export
+  generator, checker report generation, fixture checksum shell check, and benchmark harness.
+- Verification runs save one output file per command under
+  `compat/verification/<UTC-date>-<short-hash>/`.
+
 ## Fixture regeneration
 
 The fixture generator lives outside this repository at `~/bloodtorch-oracle/`. It needs Python

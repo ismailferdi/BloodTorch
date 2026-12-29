@@ -16,9 +16,11 @@ Updated: 2026-12-29. This file records the exact current state and handoff steps
 
 ## Current milestone
 
-**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify interpreter-free
-build/test** — COMPLETE (this session). Step 2 (inventory build-out, tier by tier) started with
-the fixture runner and is next.
+**M0 — Tooling** implemented in this session (completion checker, status summarizer, fixture
+generator extension, ABI export list generator, benchmark harness, and tests). The checker is
+expected to exit nonzero until later milestones satisfy all Section 0 criteria. Next milestone
+is M1 (Tier 1 storage/dtypes/creation/elementwise/reductions). Rows promoted this session:
+none (no inventory status changes).
 
 ## Completed this session
 
@@ -115,6 +117,50 @@ None.
 - `blood lint` advice backlog (154 needless_clone items); no warnings/errors.
 - PyTorch-style RNG stream, performance benchmarks (Section 6) not started; no benchmark
   numbers claimed this session.
+
+## M0 — Tooling completed (2026-12-29)
+
+- `tools/check_completion.blood`: machine completion checker for the nine Section 0 criteria;
+  writes `compat/completion_report.txt` and exits 0 only when all pass. `--skip-spawn` runs
+  static inventory checks for tooling tests.
+- `tools/gen_abi_exports.blood`: regenerates `compat/abi_exports.txt` from `@export("bt_...")`
+  declarations; 114 exports matched against `nm -D` sorted with `LC_ALL=C`.
+- `tools/inventory/summarize.blood`: existing Blood-native status summary tool, covered by
+  `packages/bloodtorch-tools-tests`.
+- Fixture generator extension (external at `~/bloodtorch-oracle/generate_fixtures`, version
+  `1.1.0`): every fixture and `index.json` now records `generator_version`; all fixtures
+  regenerated from PyTorch 2.16.0+cpu, checksums refreshed, fixture test asserts versions match.
+- `packages/bloodtorch-bench`: native benchmark harness (`elementwise`, `reduction`, `matmul`,
+  small MLP SGD training loop); external comparison writes `compat/benchmarks_2026-12-29.md`
+  with hardware, versions, thread counts, raw medians, ratios, and source hash. Measured
+  ratios currently exceed the 10x target (`performance_target_10x: **FAIL**`) — performance
+  work is M9.
+- `compat/example_expected.txt`: recorded expected output of `blood run bloodtorch.app.main`
+  (checked by checker criterion 7).
+- `packages/bloodtorch-tools-tests`: Blood tests for summarizer/ABI generator, checker
+  `--skip-spawn` report, fixture checksum shell check, and benchmark harness. Blood test suite
+  now picked 52 tests (verified in checker output saved in `compat/completion_report.txt`).
+- ADR-016..019 recorded in DECISIONS.md; CONTRIBUTING/README/COMPATIBILITY updated for M0
+  workflow.
+
+### Checker status at M0
+
+`blood run tools/check_completion.blood` currently exits 1 (expected; library incomplete).
+From `compat/completion_report.txt`: criteria 2,4,5,6,7,9 PASS; criteria 1 and 3 FAIL because
+no counted symbol is `fully-validated` yet (inventory still has researched/unit/differential
+rows); criterion 8 FAIL because `performance_target_10x: **FAIL**` in the current benchmark
+report (existence and current-state checks PASS). Tier counts by status are in that report and
+`compat/status_summary.md`.
+
+### Next three tasks
+
+1. Begin M1: extend the external fixture generator with the Section 4 edge-case matrix and
+   add fixtures for Tier 1 creation/elementwise/reduction symbols in priority order; implement
+   missing ops in Blood through dispatch + C ABI.
+2. Route remaining implemented Tier 1 ops (views/copies, matmul, cast, RNG, argmax/argmin/
+   all/any) through `bloodtorch.dispatch`, adding edge/error tests and test_ref updates.
+3. Implement PyTorch CPU RNG stream matching with fixtures, then promote qualified Tier 1 rows
+   to `fully-validated` and rerun the checker; continue Tier 1 indexing/sorting/linalg basics.
 
 ## History — dated records (2026-12-29)
 

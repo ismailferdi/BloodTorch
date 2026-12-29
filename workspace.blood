@@ -9,7 +9,9 @@ Workspace {
         "packages/bloodtorch-fixtures",
         "packages/bloodtorch-ffi",
         "packages/bloodtorch-app",
+        "packages/bloodtorch-bench",
         "packages/bloodtorch-probes",
+        "packages/bloodtorch-tools-tests",
     ]
     toolchain: "0.0.26"
 }

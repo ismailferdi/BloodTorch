@@ -84,3 +84,16 @@
   Tier 2 0/452, Tier 3 0/411 done.
 - Rewrote README, ARCHITECTURE, DECISIONS (ADR-012..015), COMPATIBILITY, CONTRIBUTING,
   CLAUDE.md, PROGRESS.md for the Python-free workflow; removed obsolete benchmark report.
+
+## 0.4.0 — 2026-12-29 (complete-v1 M0: milestone tooling)
+
+### Added
+- `tools/check_completion.blood` machine completion checker and `compat/completion_report.txt`.
+- `tools/gen_abi_exports.blood` and generated `compat/abi_exports.txt` (114 exports).
+- `packages/bloodtorch-bench` benchmark harness and external comparison report
+  `compat/benchmarks_2026-12-29.md` with raw timings, ratios, environment, and source hash.
+- `packages/bloodtorch-tools-tests` Blood tests covering summarizer, ABI export generator,
+  checker report, fixture checksum shell check, and benchmark harness.
+- `compat/example_expected.txt` recorded native example output.
+- Fixture generator version field (`1.1.0`) regenerated across 112 fixtures; checksums updated.
+- ADR-016..019 in DECISIONS.md; CONTRIBUTING milestone tooling workflow.

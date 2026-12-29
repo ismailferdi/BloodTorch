@@ -1,0 +1,111 @@
+/// BloodTorch benchmark harness: measures native Blood elementwise, reduction, matmul and
+/// a small MLP training loop. Raw timings are recorded by the external comparison harness.
+namespace bloodtorch.bench
+
+const N_ELEM: u64 = 20000u64
+const M_DIM: u64 = 64u64
+const MLP_BATCH: u64 = 32u64
+const MLP_IN: u64 = 16u64
+const MLP_HID: u64 = 32u64
+const MLP_OUT: u64 = 4u64
+const MLP_STEPS: u64 = 3u64
+const RUNS: u64 = 5u64
+
+priv fn median(mut vals: Vec<u64>) -> u64 {
+    vals.sort()
+    vals[vals.len() / 2u64]
+}
+
+priv fn ms(ns: u64) -> str {
+    let whole = ns / 1000000u64
+    let frac = (ns % 1000000u64) / 1000u64
+    let out: str = ""
+    out.push_u64(whole)
+    out.push(".")
+    if frac < 100u64 { out.push("0") }
+    if frac < 10u64 { out.push("0") }
+    out.push_u64(frac)
+    out
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { bloodtorch.core.BtError, std.sys.IoError } {
+    let e = bloodtorch.engine.Engine.new()
+    let a = e.rand([N_ELEM.to_i64()], .F32, false)?
+    let b = e.rand([N_ELEM.to_i64()], .F32, false)?
+    let t_mul: Vec<u64> = Vec.new()
+    let _ = e.mul(a, b)?
+    for _ in 0..RUNS {
+        let t0 = std.perf.now_ns()
+        let c = e.mul(a, b)?
+        let t1 = std.perf.now_ns()
+        t_mul.push(t1 - t0)
+        let _ = c
+    }
+    std.sys.Stdio.write_out("BENCH elementwise_ms=${ms(median(mut t_mul))}\n")?
+
+    let t_sum: Vec<u64> = Vec.new()
+    let _ = e.sum(a)?
+    for _ in 0..RUNS {
+        let t0 = std.perf.now_ns()
+        let s = e.sum(a)?
+        let t1 = std.perf.now_ns()
+        t_sum.push(t1 - t0)
+        let _ = s
+    }
+    std.sys.Stdio.write_out("BENCH reduction_ms=${ms(median(mut t_sum))}\n")?
+
+    let ma = e.rand([M_DIM.to_i64(), M_DIM.to_i64()], .F32, false)?
+    let mb = e.rand([M_DIM.to_i64(), M_DIM.to_i64()], .F32, false)?
+    let t_mm: Vec<u64> = Vec.new()
+    let _ = e.matmul(ma, mb)?
+    for _ in 0..RUNS {
+        let t0 = std.perf.now_ns()
+        let c = e.matmul(ma, mb)?
+        let t1 = std.perf.now_ns()
+        t_mm.push(t1 - t0)
+        let _ = c
+    }
+    std.sys.Stdio.write_out("BENCH matmul_ms=${ms(median(mut t_mm))}\n")?
+
+    // Small 2-layer MLP training loop: SGD steps over MSE loss.
+    let x = e.rand([MLP_BATCH.to_i64(), MLP_IN.to_i64()], .F32, false)?
+    let y = e.rand([MLP_BATCH.to_i64(), MLP_OUT.to_i64()], .F32, false)?
+    let w1 = e.rand([MLP_IN.to_i64(), MLP_HID.to_i64()], .F32, true)?
+    let b1 = e.rand([MLP_HID.to_i64()], .F32, true)?
+    let w2 = e.rand([MLP_HID.to_i64(), MLP_OUT.to_i64()], .F32, true)?
+    let b2 = e.rand([MLP_OUT.to_i64()], .F32, true)?
+    let lr_sh: Vec<i64> = Vec.new()
+    let lr = e.full(lr_sh, 0.01, .F32, false)?
+    let t_mlp: Vec<u64> = Vec.new()
+    for _ in 0..RUNS {
+        let t0 = std.perf.now_ns()
+        for _ in 0..MLP_STEPS {
+            let h0 = e.matmul(x, w1)?
+            let h1 = e.add(h0, b1)?
+            let h = e.relu(h1)?
+            let o0 = e.matmul(h, w2)?
+            let o = e.add(o0, b2)?
+            let d = e.sub(o, y)?
+            let loss = e.mean(e.mul(d, d)?)?
+            e.backward(loss)?
+            let g1 = e.grad(w1) ?? w1
+            let gb1 = e.grad(b1) ?? b1
+            let g2 = e.grad(w2) ?? w2
+            let gb2 = e.grad(b2) ?? b2
+            let prev = e.set_grad_enabled(false)
+            let nw1 = e.sub(w1, e.mul(lr, g1)?)?
+            let nb1 = e.sub(b1, e.mul(lr, gb1)?)?
+            let nw2 = e.sub(w2, e.mul(lr, g2)?)?
+            let nb2 = e.sub(b2, e.mul(lr, gb2)?)?
+            let _ = e.set_grad_enabled(prev)
+            w1 = e.requires_grad(nw1, true)?
+            b1 = e.requires_grad(nb1, true)?
+            w2 = e.requires_grad(nw2, true)?
+            b2 = e.requires_grad(nb2, true)?
+        }
+        let t1 = std.perf.now_ns()
+        t_mlp.push(t1 - t0)
+    }
+    std.sys.Stdio.write_out("BENCH mlp_train_ms=${ms(median(mut t_mlp))}\n")?
+    0u8
+}
