@@ -209,6 +209,57 @@ explicit thread settings (PyTorch matched to 1 thread and default 4 threads). Th
 ratios reflect those measurement-method fixes and run-to-run variance, not a code optimization;
 the 10x target still fails.
 
+## Evidence correction — 2026-12-29
+
+- Evidence target commit: `5a6f0b6` (session start); evidence directory:
+  `compat/verification/2026-12-29-5a6f0b6/`.
+- Correction commits: `ce25bef` (repair empty summarizer/ABI evidence), `baad0db` (fresh
+  evidence directory + superseded README), `0dc458e` (benchmark tools), `7682127` (raw JSON +
+  ratio report), `4df5ae7` (superseded old report + ratio-change explanation), plus this docs
+  commit.
+- Checker reads no evidence directory by name; no checker path update was needed.
+- Evidence files fixed/created: `compat/verification/2026-12-29-8e19c02/09_blood_summarize.txt`
+  (`no stdout; exit=0`), `10_gen_abi_exports.txt` (`no stdout; exit=0`), and new
+  `compat/verification/2026-12-29-5a6f0b6/01..13` outputs; old directory has `README.md`
+  marking it superseded.
+- Benchmark reproducibility: added `tools/bench/pytorch_bench.py` (sole deliberate PyTorch
+  timing exception, documented in `NON_GOALS.md`), `tools/bench/ratio.blood`, raw JSON
+  `compat/bench_raw/2026-12-29-5a6f0b6.json`, and regenerated
+  `compat/benchmarks_2026-12-29.md` with matched-thread (1 vs 1) and default-thread (1 vs 4)
+  rows; old report preserved as `compat/benchmarks_2026-12-29_superseded.md`.
+
+Files changed since `5a6f0b6`:
+
+```text
+compat/benchmarks_2026-12-29.md
+compat/benchmarks_2026-12-29_superseded.md
+compat/bench_raw/2026-12-29-5a6f0b6.json
+compat/verification/2026-12-29-5a6f0b6/01_blood_check.txt
+compat/verification/2026-12-29-5a6f0b6/02_blood_test.txt
+compat/verification/2026-12-29-5a6f0b6/03_blood_build.txt
+compat/verification/2026-12-29-5a6f0b6/04_nm_exports.txt
+compat/verification/2026-12-29-5a6f0b6/05_fixtures_sha256.txt
+compat/verification/2026-12-29-5a6f0b6/06_blood_lint.txt
+compat/verification/2026-12-29-5a6f0b6/07_bench_harness.txt
+compat/verification/2026-12-29-5a6f0b6/08_checker.txt
+compat/verification/2026-12-29-5a6f0b6/09_blood_summarize.txt
+compat/verification/2026-12-29-5a6f0b6/10_gen_abi_exports.txt
+compat/verification/2026-12-29-5a6f0b6/11_checker_post_evidence.txt
+compat/verification/2026-12-29-5a6f0b6/12_pytorch_bench.txt
+compat/verification/2026-12-29-5a6f0b6/13_ratio_bench.txt
+compat/verification/2026-12-29-8e19c02/09_blood_summarize.txt
+compat/verification/2026-12-29-8e19c02/10_gen_abi_exports.txt
+compat/verification/2026-12-29-8e19c02/README.md
+NON_GOALS.md
+packages/bloodtorch-bench/main.blood
+packages/bloodtorch-tools-tests/tools_tests.blood
+PROGRESS.md
+tools/bench/pytorch_bench.py
+tools/bench/ratio.blood
+tools/check_completion.blood
+CONTRIBUTING.md
+```
+
 ## History — dated records (2026-12-29)
 
 ### Initial stale-reference search output (recorded before edits, command:

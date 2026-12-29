@@ -38,6 +38,37 @@ JSON files. Every fixture records `format_version`, `torch_version` (`2.16.0+cpu
 - Verification runs save one output file per command under
   `compat/verification/<UTC-date>-<short-hash>/`.
 
+## Benchmark reproduction
+
+The benchmark comparison has two parts:
+
+1. Reference timing: run with the external oracle environment interpreter (requires
+   torch 2.16.0+cpu; the repository's sole benchmark-timing exception, see NON_GOALS.md):
+
+   ```sh
+   ~/bloodtorch-oracle/.venv/bin/python tools/bench/pytorch_bench.py compat/bench_raw/<date>-<hash>.json
+   ```
+
+   This runs `blood run bloodtorch.bench.main` (raw per-run nanosecond timings) and the same
+   four PyTorch benchmarks (character-level: elementwise mul n=20000, sum reduction n=20000,
+   matmul 64x64, 2-layer MLP 16-32-4 batch 32 with 3 SGD steps; float32, 5 runs each, warmup
+   policy recorded). It measures PyTorch at the matched thread count (1, matching BloodTorch's
+   single-threaded runtime) and at PyTorch's default thread count, recording all raw run times,
+   medians, mins, machine info, and versions in JSON.
+
+2. Ratio report: computed by Blood from the raw JSON:
+
+   ```sh
+   blood run tools/bench/ratio.blood -- compat/bench_raw/<date>-<hash>.json
+   ```
+
+   This writes `compat/benchmarks_<date>.md` with matched-thread and default-thread rows, raw
+   timings, and ratios recomputed from the raw runs. Never type ratio numbers by hand.
+
+The fixture generator remains outside this repository at `~/bloodtorch-oracle/`; it needs
+Python and torch 2.16.0+cpu (external virtual environment), and regenerated fixtures are
+committed with updated `fixtures/checksums.sha256`.
+
 ## Fixture regeneration
 
 The fixture generator lives outside this repository at `~/bloodtorch-oracle/`. It needs Python
