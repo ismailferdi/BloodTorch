@@ -194,20 +194,21 @@ comparison script; new ratios in `compat/benchmarks_2026-12-29.md` are computed 
 `tools/bench/ratio.blood` from raw runs in `compat/bench_raw/2026-12-29-5a6f0b6.json`, with
 both matched-thread (Blood 1 vs PyTorch 1) and library-default (Blood 1 vs PyTorch 4) rows.
 
-Ratios changing by more than 20% versus the old report:
+Ratios changing by more than 20% versus the old report (old -> new final report):
 
-- Sum reduction default threads: old 474.48x -> new 341.08x (-28.1%); matched 446.999x (-5.8%
-  vs old, not >20%).
-- Matmul matched: old 2920.30x -> new 2011.68x (-31.1%); default 1939.16x (-33.6%).
-- MLP training matched: old 20.56x -> new 12.17x (-40.8%); default 16.14x (-21.5%).
-- Elementwise default: 528.42x -> 428.54x (-18.9%, below 20%); matched +4.1%.
+- Matmul matched threads: old 2920.30x -> new 2182.86x (**-25.3%**).
+- Matmul library defaults: old 2920.30x -> new 1973.71x (**-32.4%**).
+- MLP training loop library defaults: old 20.56x -> new 14.67x (**-28.6%**).
+- Below 20%: elementwise matched 528.42x -> 564.40x (+6.8%); elementwise default -> 561.94x
+  (+6.3%); sum matched -> 481.60x (+1.5%); sum default -> 488.06x (+2.9%); MLP matched
+  20.56x -> 18.46x (-10.2%).
 
 Why: the old numbers came from single-run/rounded timings in the external script, whose PyTorch
-MLP recreated weights each run, while the new harness records individual runs (median of 5,
-raw values) with the same shapes/iterations as the Blood harness, explicit warmup policy, and
-explicit thread settings (PyTorch matched to 1 thread and default 4 threads). The reductions in
-ratios reflect those measurement-method fixes and run-to-run variance, not a code optimization;
-the 10x target still fails.
+MLP recreated weights each run, while the new reproducible harness records individual runs
+(median of 5 raw values) with matching shapes/iterations, recorded warmup policy, and explicit
+thread settings (PyTorch matched to BloodTorch's single thread and PyTorch's default 4 threads).
+The ratio shifts reflect the measurement-method correction and run-to-run variance, not a
+library optimization; the 10x target still fails.
 
 ## Evidence correction — 2026-12-29
 
