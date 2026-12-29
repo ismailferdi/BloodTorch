@@ -1,0 +1,157 @@
+{
+  "date": "2026-12-29",
+  "source_hash": "c604a47bcaee2345b7063ef70b7b2f2690e09daae942a4e3dc77d27366d62d7c",
+  "seed": 0,
+  "machine": {
+    "cpu_model": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
+    "logical_cores": 8,
+    "os": "Linux-7.3.11-arch1-2-x86_64-with-glibc2.44"
+  },
+  "versions": {
+    "blood": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+    "torch": "2.16.0+cpu"
+  },
+  "threads": {
+    "blood_default": 1,
+    "torch_matched": 1,
+    "torch_default": 4
+  },
+  "benchmarks": [
+    {
+      "name": "elementwise",
+      "description": "Elementwise mul n=20000",
+      "blood_warmup": 1,
+      "blood_runs": [
+        3.498736,
+        3.51688,
+        3.359854,
+        3.044782,
+        3.046025
+      ],
+      "blood_median": 3.359854,
+      "blood_min": 3.044782,
+      "torch_matched_warmup": 1,
+      "torch_matched_runs": [
+        0.008096976671367884,
+        0.007080001523718238,
+        0.005953013896942139,
+        0.005682988557964563,
+        0.005682988557964563
+      ],
+      "torch_matched_median": 0.005953013896942139,
+      "torch_matched_min": 0.005682988557964563,
+      "torch_default_warmup": 1,
+      "torch_default_runs": [
+        0.007293012458831072,
+        0.006200018106028438,
+        0.005978974513709545,
+        0.005813984898850322,
+        0.005893001798540354
+      ],
+      "torch_default_median": 0.005978974513709545,
+      "torch_default_min": 0.005813984898850322
+    },
+    {
+      "name": "reduction",
+      "description": "Sum reduction n=20000",
+      "blood_warmup": 1,
+      "blood_runs": [
+        1.781511,
+        1.782735,
+        1.784992,
+        1.786768,
+        1.784337
+      ],
+      "blood_median": 1.784337,
+      "blood_min": 1.781511,
+      "torch_matched_warmup": 1,
+      "torch_matched_runs": [
+        0.006153015419840813,
+        0.0043549807742238045,
+        0.0037050049286335707,
+        0.0034070108085870743,
+        0.003374996595084667
+      ],
+      "torch_matched_median": 0.0037050049286335707,
+      "torch_matched_min": 0.003374996595084667,
+      "torch_default_warmup": 1,
+      "torch_default_runs": [
+        0.004313973477110267,
+        0.0037320132832974195,
+        0.003655994078144431,
+        0.0035320117603987455,
+        0.0035409757401794195
+      ],
+      "torch_default_median": 0.003655994078144431,
+      "torch_default_min": 0.0035320117603987455
+    },
+    {
+      "name": "matmul",
+      "description": "Matmul 64x64",
+      "blood_warmup": 1,
+      "blood_runs": [
+        17.954373,
+        18.446966,
+        17.397961,
+        17.489025,
+        17.432877
+      ],
+      "blood_median": 17.489025,
+      "blood_min": 17.397961,
+      "torch_matched_warmup": 1,
+      "torch_matched_runs": [
+        0.01044399687089026,
+        0.008583010639995337,
+        0.008011993486434221,
+        0.007947994163259864,
+        0.007969007128849626
+      ],
+      "torch_matched_median": 0.008011993486434221,
+      "torch_matched_min": 0.007947994163259864,
+      "torch_default_warmup": 1,
+      "torch_default_runs": [
+        0.016247999155893922,
+        0.009444978786632419,
+        0.008717994205653667,
+        0.008861010428518057,
+        0.008678995072841644
+      ],
+      "torch_default_median": 0.008861010428518057,
+      "torch_default_min": 0.008678995072841644
+    },
+    {
+      "name": "mlp_train",
+      "description": "MLP training loop (16-32-4 batch 32, 3 SGD steps)",
+      "blood_warmup": 0,
+      "blood_runs": [
+        13.369671,
+        13.50092,
+        13.304794,
+        13.325196,
+        13.314104
+      ],
+      "blood_median": 13.325196,
+      "blood_min": 13.304794,
+      "torch_matched_warmup": 0,
+      "torch_matched_runs": [
+        2.7965870103798807,
+        0.72047597495839,
+        0.6993589922785759,
+        0.7966429984662682,
+        0.7218449900392443
+      ],
+      "torch_matched_median": 0.7218449900392443,
+      "torch_matched_min": 0.6993589922785759,
+      "torch_default_warmup": 0,
+      "torch_default_runs": [
+        1.030829007504508,
+        0.9081280149985105,
+        0.8953149954322726,
+        0.8338979969266802,
+        0.9299789962824434
+      ],
+      "torch_default_median": 0.9081280149985105,
+      "torch_default_min": 0.8338979969266802
+    }
+  ]
+}
