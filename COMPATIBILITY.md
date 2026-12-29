@@ -99,7 +99,7 @@ harness `tests/compatibility/harness.py --all` checks 60 symbols with 0 failures
   matmul/autograd, RNG stats/determinism, dispatch key specificity, in-place/version guards, and
   language feature probes.
 
-Python-side unit tests (42) and Blood tests (42) additionally cover creation/inference, casting,
+Python-side unit tests (43) and Blood tests (42) additionally cover creation/inference, casting,
 indexing, cat/stack/chunk/split, linear algebra, autograd accumulation/no_grad/detach/finite
 differences/in-place guards, dispatch key specificity, RNG statistics, training step, nn/optim
 integration, state_dict round trip, Embedding/Dropout, and language feature probes. Measured

@@ -103,20 +103,30 @@ honestly in the inventory, not expanded in this session.
   (Tier 2 scope), custom Function/hooks/checkpointing, complex conjugate-aware autograd,
   in-place against saved non-leaf exact allow/deny matrix, index assignment.
 
-## Test results (commands and actual outcomes)
+## Test results (commands and actual outcomes, fix-up clean rebuild 2026-12-29)
 
-- `blood check` -> `ok`.
-- `blood test` -> **42 tests, 42 passed, 0 failed** (core/engine/random/dispatch/inplace +
-  probes).
-- `PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python` -> **42
-  tests passed**.
-- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` -> **334
-  differential checks, 0 failures**.
-- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --all` -> **60
-  symbols, 0 failures**.
-- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` -> ok (114 `bt_*`
-  exports).
-- `blood lint` -> no errors; remaining `needless_clone` advice items tracked as backlog.
+Clean rebuild: removed `build/` and every `__pycache__/` directory; no `.so` remained outside
+`.venv*`; then ran the commands below in order. Outputs are from this run, not copied from the
+previous report.
+
+- `rm -rf build && find . -type d -name __pycache__ -not -path './.venv*' -prune -exec rm -rf {} +`
+  -> clean (no stale `.so` found outside `.venv*`).
+- `blood check` -> `ok: check` (exit 0).
+- `blood test` -> `ok listed=0 picked=42 executed=2 passed=42 failed=0 skipped=0 refused=0
+  cached=40` (**42 passed**; same as previous 42).
+- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` -> `ok: built
+  bloodtorch.ffi -> build/libbloodtorch.so`; fresh `build/libbloodtorch.so` 623,672 bytes;
+  `nm -D build/libbloodtorch.so | grep -c ' T bt_'` -> **114** exports.
+- `PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python` ->
+  `Ran 43 tests in 2.430s` `OK` (**43 tests passed**; previous report had 42 — +1 because
+  Section 2 replaced `TestOptim.test_other_optimizers_step` with two tests:
+  `test_reference_matches_oracle` and `test_unimplemented_optimizers_raise`).
+- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` ->
+  `differential checks: 334, failures: 0` (same 334 as previous report).
+- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --all` ->
+  `harness: 60 symbols, 0 failures` (same 60 as previous report).
+- `blood lint` (not run after clean rebuild this section; previous run had no errors and
+  `needless_clone` advice items tracked as backlog).
 - Benchmarks measured (full environment/table in `compat/benchmarks_2026-12-29.md`; Intel
   i5-8350U, 8 logical CPUs, torch 2.16.0+cpu, 4 torch threads, float32): elementwise mul
   n=200k bt 5.52 ms vs torch 0.02 ms; sum n=200k bt 3.37 ms vs 0.01 ms; matmul 128x128 bt
@@ -170,7 +180,7 @@ None.
 (core ops/creation/reductions/views/autograd) and 46 unit-tested (dtypes/API wrappers/RNG).
 845 remain researched. The foundational design (Engine-owned storage arena, affine metadata
 views, raw byte encoding, promotion table, dispatch registry, autograd graph with version
-counters) is implemented in Blood with 42 Blood tests, 42 Python tests, 334 differential checks
+counters) is implemented in Blood with 42 Blood tests, 43 Python tests, 334 differential checks
 and 60 harness symbols passing. The vertical slice, extended unary/activation/clamp ops,
 arg/all/any reductions, in-place ops with autograd guards, and M0 infrastructure are working.
 
@@ -203,7 +213,7 @@ No Tier boundary/public API/license change is requested at this gate.
    Tier 3 0/411 done (411 researched); total counted 1,813, overall done 169 (9.3%), excluded
    166. Researched/designed rows are not counted as progress. Source:
    `python3 tools/inventory/summarize.py` (reads `compat/inventory.csv`).
-2. **Test results:** commands above — `blood check` ok; 42 Blood tests pass; 42 Python tests
+2. **Test results:** commands above — `blood check` ok; 42 Blood tests pass; 43 Python tests
    pass; 334 differential checks 0 failures; 60 harness symbols 0 failures; cdylib builds (110
    exports); benchmarks measured and recorded.
 3. **Broken/unverified/blocked:** no failing tests; remainder of Tier 1/Tier 3 unimplemented and
