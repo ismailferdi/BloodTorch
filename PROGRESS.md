@@ -1,8 +1,9 @@
 # BloodTorch Progress — GATE 1 session report (2026-12-29)
 
-Toolchain: Blood **0.0.26** (`blood --version`: #9278c48e, store vintage #33f2e756), pinned in
-`workspace.blood`; Blood skill snapshot **v0.0.26** (`share/skill/SKILL.md` + references/examples
-read completely). Oracle: `torch==2.16.0+cpu`, git
+Toolchain: Blood **0.0.26** (`blood --version` output recorded exactly: `blood 0.0.26
+(#9278c48e, store vintage #33f2e756)`), pinned in `workspace.blood`; Blood skill snapshot
+**v0.0.26** (`share/skill/SKILL.md` and all references `language.md`, `errors.md`, `traps.md`,
+`packages.md` re-read on 2026-12-29 before fixes). Oracle: `torch==2.16.0+cpu`, git
 `3136e671b6655d0fc6b0ac390914ce030fdb473c`, release 2026-12-17, docs version 2.16, installed in
 test-only `.venv-oracle/` (gitignored). Local commit `c0deb36` preserved; M0 committed as
 `e1a8489`; M1–M3 + Gate 1 changes committed separately. Nothing pushed.
