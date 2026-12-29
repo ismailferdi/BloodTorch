@@ -169,6 +169,29 @@ PROGRESS.md:140:packages/bloodtorch-core/dtype.blood:104:/// PyTorch's default s
 PROGRESS.md:141:packages/bloodtorch-ffi/abi.blood:1:/// C ABI exported for the Python and other-language frontends. All tensor computation
 ```
 
+
+### Auditable verification run — 2026-12-29
+
+Saved full outputs under `compat/verification/2026-12-29/`, one file per command, executed on
+this machine with `blood` on PATH. Exit codes and key numbers below are taken from those files.
+
+| # | Command | Saved output | Exit | Key number/result |
+|---|---|---|---|---|
+| 1 | `blood --version` | `01_blood_version.txt` | 0 | `blood 0.0.26 (#9278c48e, store vintage #33f2e756)` |
+| 2 | `blood check` | `02_blood_check.txt` | 0 | `ok: check` |
+| 3 | `blood test` | `03_blood_test.txt` | 0 | picked 48, executed 3, passed 48, failed 0, skipped 0, refused 0, cached 45 |
+| 4 | `blood lint` | `04_blood_lint.txt` | 0 | 154 advice lines; 0 errors/warnings |
+| 5 | `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` | `05_blood_build.txt` | 0 | `ok: built bloodtorch.ffi -> build/libbloodtorch.so` |
+| 6 | `nm -D build/libbloodtorch.so \| grep -c ' bt_'` | `06_nm_exports.txt` | 0 | 114 exports |
+| 7 | `blood run bloodtorch.app.main` | `07_app_run.txt` | 0 | prints native autograd example; `x.grad = [2.0, 4.0, 6.0]` |
+| 8 | `blood run tools/inventory/summarize.blood` | `08_inventory_summarize.txt` | 0 | empty stdout; summary regenerated |
+| 9 | `sha256sum -c fixtures/checksums.sha256` | `09_sha256sum_check.txt` | 0 | 113 checksum lines, all `: OK` |
+| 10 | `git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md' ':!CONTRIBUTING.md'` | `10_git_grep.txt` | 0 | 36 lines: 1 required `NON_GOALS.md` plain non-goal statement; 35 lines inside this dated History section; none elsewhere |
+
+Notes: the generator note in CONTRIBUTING.md is excluded from command 10 by request; the
+`NON_GOALS.md` sentence is the plain exclusion statement required by this session's scope; the
+remaining matches are the dated History records above.
+
 ## Exact next three tasks
 
 1. Complete Tier 1 fixture generation and Blood implementation in priority order: advanced
