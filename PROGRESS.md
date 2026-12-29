@@ -103,35 +103,34 @@ honestly in the inventory, not expanded in this session.
   (Tier 2 scope), custom Function/hooks/checkpointing, complex conjugate-aware autograd,
   in-place against saved non-leaf exact allow/deny matrix, index assignment.
 
-## Test results (commands and actual outcomes, fix-up clean rebuild 2026-12-29)
+## Test results (doc-correction verification, 2026-12-29)
 
-Clean rebuild: removed `build/` and every `__pycache__/` directory; no `.so` remained outside
-`.venv*`; then ran the commands below in order. Outputs are from this run, not copied from the
-previous report.
+Commands run in this session with exact outputs (not copied from earlier reports):
 
-- `rm -rf build && find . -type d -name __pycache__ -not -path './.venv*' -prune -exec rm -rf {} +`
-  -> clean (no stale `.so` found outside `.venv*`).
+- `blood --version` -> `blood 0.0.26 (#9278c48e, store vintage #33f2e756)`; matches
+  `workspace.blood` pin `toolchain: "0.0.26"` (comment also records #9278c48e / vintage
+  #33f2e756, skill snapshot v0.0.26) and `blood --version` on PATH.
 - `blood check` -> `ok: check` (exit 0).
 - `blood test` -> `ok listed=0 picked=42 executed=2 passed=42 failed=0 skipped=0 refused=0
-  cached=40` (**42 passed**; same as previous 42).
+  cached=40` (exit 0).
 - `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` -> `ok: built
-  bloodtorch.ffi -> build/libbloodtorch.so`; fresh `build/libbloodtorch.so` 623,672 bytes;
-  `nm -D build/libbloodtorch.so | grep -c ' T bt_'` -> **114** exports.
+  bloodtorch.ffi -> build/libbloodtorch.so` (exit 0); `nm -D build/libbloodtorch.so | grep -c '
+  bt_'` -> `114`.
 - `PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python` ->
-  `Ran 43 tests in 2.430s` `OK` (**43 tests passed**; previous report had 42 — +1 because
-  Section 2 replaced `TestOptim.test_other_optimizers_step` with two tests:
-  `test_reference_matches_oracle` and `test_unimplemented_optimizers_raise`).
+  `Ran 43 tests in 2.452s` `OK` (exit 0).
 - `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` ->
-  `differential checks: 334, failures: 0` (same 334 as previous report).
+  `differential checks: 334, failures: 0` (exit 0).
 - `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --all` ->
-  `harness: 60 symbols, 0 failures` (same 60 as previous report).
-- `blood lint` (not run after clean rebuild this section; previous run had no errors and
-  `needless_clone` advice items tracked as backlog).
-- Benchmarks measured (full environment/table in `compat/benchmarks_2026-12-29.md`; Intel
-  i5-8350U, 8 logical CPUs, torch 2.16.0+cpu, 4 torch threads, float32): elementwise mul
-  n=200k bt 5.52 ms vs torch 0.02 ms; sum n=200k bt 3.37 ms vs 0.01 ms; matmul 128x128 bt
-  34.78 ms vs 0.02 ms; MLP 16-32-4 batch 64 3 Adam steps bt 10.50 ms vs torch 1.88 ms. These
-  are baseline measurements, not estimates; scalar kernels and ctypes overhead explain the gap.
+  `harness: 60 symbols, 0 failures` (exit 0).
+- `PYTHONPATH=python .venv-oracle/bin/python -c "import torch; print(torch.__version__)"` ->
+  `2.16.0+cpu` (oracle version confirmed).
+- `test_reference_matches_oracle` live-oracle path: verified with a temporary print inside the
+  `if torch is not None:` branch (print removed and test file restored clean; `git diff` on test
+  file empty). Output showed `LIVE_ORACLE_PATH ... torch=2.16.0+cpu` for all 13 cases (SGD
+  momentum/nesterov/weight_decay; Adam; AdamW; RMSprop centered+momentum and plain; Adagrad;
+  Adadelta; Adamax with weight_decay and maximize=True; ASGD; Rprop), then `Ran 1 test ... OK`.
+- `blood lint` was not required/rerun in this doc-only session; prior state had no errors and
+  `needless_clone` advice backlog.
 
 ## Failing tests
 
@@ -140,16 +139,18 @@ None.
 ## Broken, unverified, or blocked
 
 - **Not implemented / unverified:** most of Tier 1 (845 researched symbols), all of Tier 3
-  (411 researched), and most of Tier 2 (beyond inherited early Python nn/optim subset). No
+  (411 researched), and most of Tier 2 (beyond the early Python nn/optim subset present since
+  commit c0deb36; its oracle-matched optimizer steps are unit-tested, while NAdam/RAdam/
+  SparseAdam/LBFGS are designed and raise NotImplementedError, not usable for training). No
   symbol has reached `fully-validated`; differential coverage is core-op focused, f16/bf16 and
   complex autograd have no differential gradient tests.
 - **RNG compatibility:** independent generator; statistical tests only, no oracle bitstream
   comparison (explicit non-goal).
 - **Known semantic gaps:** `prod(dim=...)` unsupported; Python indexing lacks advanced/boolean
-  index tensors; complex autograd non-conjugate; `GELU` uses tanh approximation only; inherited
-  optimizers NAdam/RAdam/SparseAdam inherit Adam step and LBFGS raises NotImplementedError
-  (marked designed/implemented with notes); Python packaging via pyproject not installed;
-  `Tensor.numpy()` copies.
+  index tensors; complex autograd non-conjugate; `GELU` uses tanh approximation only;
+  NAdam, RAdam, SparseAdam, and LBFGS are marked `designed` and raise NotImplementedError
+  from `step()` (they are not usable for training; no Adam-step fallback); Python packaging
+  via pyproject not installed; `Tensor.numpy()` copies.
 - **Performance:** scalar loops + f64 accumulation/casting; dispatch clones metadata into
   argument records; no SIMD, BLAS optional path, or thread pool. Measured baseline is far
   slower than PyTorch.
@@ -209,7 +210,8 @@ No Tier boundary/public API/license change is requested at this gate.
 
 1. **Milestone and inventory counts:** Gate 1 reached after M0 complete and M1–M3 partial;
    Tier 1 105/950 done (59 differential-tested, 46 unit-tested); Tier 2 64/452 done (64
-   unit-tested; 4 designed, 384 researched; inherited early frontend subset, paused at gate);
+   unit-tested; 4 designed — NAdam/RAdam/SparseAdam/LBFGS raise NotImplementedError — 384
+   researched; early frontend subset from c0deb36, paused at gate);
    Tier 3 0/411 done (411 researched); total counted 1,813, overall done 169 (9.3%), excluded
    166. Researched/designed rows are not counted as progress. Source:
    `python3 tools/inventory/summarize.py` (reads `compat/inventory.csv`).

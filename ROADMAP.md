@@ -79,11 +79,11 @@ Legend: `[ ]` not started, `[~]` partial/early, `[x]` complete for CPU scope.
 ## Phase 6 — Training framework  [~]
 - [x] Python `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW, RMSprop,
   Adagrad, Adadelta, Adamax, ASGD, Rprop; param groups; state tracking; state_dict skeleton.
-- [x] Python schedulers: not yet implemented.
+- [ ] Python schedulers: not yet implemented.
 - [x] Loss functions (functional + module wrappers listed above).
 - [ ] Native Blood optimizers and full optimizer/scheduler semantics (closures, maximize,
-  complex/float16 states, AMSGrad, foreach/fused, NAdam/RAdam correct implementations,
-  SparseAdam sparse semantics, LBFGS two-loop recursion, ASGD averaging, Rprop correctness pass).
+  complex/float16 states, AMSGrad, foreach/fused, exact NAdam/RAdam/SparseAdam algorithms,
+  LBFGS two-loop recursion; ASGD and Rprop are oracle-matched in the Python frontend).
 - [ ] LR schedulers: StepLR/MultiStep/Exponential/Cosine/WarmRestarts/ReduceLROnPlateau/
   OneCycle/Cyclic/Lambda/Sequential/Chained/Warmup.
 - [ ] Data subsystem: Dataset/IterableDataset/DataLoader/samplers/collate/wrappers/workers/

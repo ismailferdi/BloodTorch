@@ -52,7 +52,7 @@ separately where they differ.
 | Neural networks (native Blood) | Not started (Python orchestrates native ops) | — | native module/layer system |
 | nn.functional | Implemented partial | linear, relu/sigmoid/tanh/leaky_relu/elu/gelu, softmax/log_softmax, mse/l1/smooth_l1/cross_entropy/nll/bce/kl | full documented functional surface |
 | Loss functions | Implemented partial / differential-tested CE/MSE-like via ops | MSE, L1, SmoothL1, CrossEntropy, NLL, BCE, KL modules/functions, reductions none/mean/sum | weights, label smoothing, ignore_index, Huber, margin/triplet/cosine/embedding/Poisson/NLL variants |
-| Optimizers (Python) | Implemented partial / integration tested | SGD, Adam, AdamW (core variants with param groups/state), RMSprop, Adagrad, Adadelta, Adamax, ASGD, Rprop; NAdam/RAdam/SparseAdam inherit Adam step; LBFGS raises NotImplementedError | exact NAdam/RAdam/SparseAdam/LBFGS/ASGD semantics, closures/maximize everywhere, foreach/fused, optimizer state deep serialization |
+| Optimizers (Python) | Partial: implemented optimizers are unit-tested against oracle reference values; NAdam/RAdam/SparseAdam/LBFGS are designed | SGD, Adam, AdamW (core variants with param groups/state), RMSprop, Adagrad, Adadelta, Adamax, ASGD, Rprop (step outputs match PyTorch 2.16.0+cpu reference values); NAdam, RAdam, SparseAdam, and LBFGS raise NotImplementedError from `step()` and are marked `designed` (not usable for training) | exact NAdam, RAdam, SparseAdam, and LBFGS algorithms (not implemented; classes raise NotImplementedError), full option coverage (closures, maximize where currently missing, foreach/fused), optimizer state deep serialization |
 | LR schedulers | Not started | — | all schedulers |
 | Data subsystem | Not started | — | Dataset/IterableDataset/DataLoader/samplers/collate/wrappers/multiprocessing/prefetch/reproducibility |
 | Sparse tensors | Not started | — | COO/CSR/CSC/BSR/BSC construction, ops, autograd |
@@ -92,7 +92,7 @@ harness `tests/compatibility/harness.py --all` checks 60 symbols with 0 failures
   chain, slice/select backward, cat, reshape/transpose/permute/unsqueeze backward, extended
   unary (square/reciprocal/log1p/expm1/erf), clamp, floor/sign zero gradients; in-place
   saved-tensor modification error (-23) covered by Python test.
-- Python frontend tests (42) cover creation/inference, casting, indexing, cat/stack/chunk/split,
+- Python frontend tests (43) cover creation/inference, casting, indexing, cat/stack/chunk/split,
   linear algebra, autograd contexts/accumulation/finite differences, in-place/views/autograd
   guards, nn/optim integration, state_dict, Embedding/Dropout, RNG statistics.
 - Blood tests (42) cover core types/promotion/shape/encoding, engine creation/ops/views/

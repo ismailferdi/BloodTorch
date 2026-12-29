@@ -181,16 +181,17 @@ a date.
 
 ## ADR-016 — Optimizer status correction and fail-loud policy (2026-12-29, fix-up)
 
-- Context: NAdam, RAdam, and SparseAdam inherited Adam's update rule and returned incorrect
-  values while marked `implemented`. An oracle audit of every implemented optimizer found the
-  same class of silent error in ASGD and Rprop, plus an ignored `maximize` flag in Adamax.
-- Decision: NAdam, RAdam, and SparseAdam now raise `NotImplementedError` from `step()` with a
-  clear "not implemented / not usable for training" message and are marked `designed` in
-  `compat/inventory.csv` (LBFGS already did this). ASGD and Rprop were rewritten to match
-  PyTorch's reference formulas (verified against torch 2.16.0+cpu and recorded reference values
-  in `TestOptim.test_reference_matches_oracle`); Adamax now applies `maximize`. Optimizer rows
-  in inventory reference the oracle-backed test; no unimplemented optimizer may silently run a
-  different algorithm.
+- Context: Before this fix-up, NAdam, RAdam, and SparseAdam inherited Adam's update rule and
+  returned incorrect values while marked `implemented`. An oracle audit of every implemented
+  optimizer found the same class of silent error in ASGD and Rprop, plus an ignored `maximize`
+  flag in Adamax.
+- Decision: Current behavior: NAdam, RAdam, and SparseAdam raise `NotImplementedError` from
+  `step()` with a clear "not implemented / not usable for training" message and are marked
+  `designed` in `compat/inventory.csv` (LBFGS already does the same and remains `designed`).
+  ASGD and Rprop were rewritten to match PyTorch's reference formulas (verified against torch
+  2.16.0+cpu and recorded reference values in `TestOptim.test_reference_matches_oracle`);
+  Adamax now applies `maximize`. Optimizer rows in inventory reference the oracle-backed test;
+  no unimplemented optimizer may silently run a different algorithm.
 - Consequences: `TestOptim.test_other_optimizers_step` (which only checked that a step ran) was
   replaced by `test_reference_matches_oracle` and `test_unimplemented_optimizers_raise`.
   Scheduler rows remain `researched` (no scheduler implementation exists).
