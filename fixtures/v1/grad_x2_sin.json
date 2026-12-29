@@ -1,0 +1,51 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "x*x + sin(x)",
+  "op": "grad_x2_sin",
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.7,
+        -1.2,
+        2.3,
+        0.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        1.134217687237691,
+        0.5079609140327737,
+        6.035705212176719,
+        0.0
+      ]
+    },
+    {
+      "name": "grad_x",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        2.1648421872844885,
+        -2.037642245523326,
+        3.9337239787201757,
+        1.0
+      ]
+    }
+  ],
+  "error": ""
+}

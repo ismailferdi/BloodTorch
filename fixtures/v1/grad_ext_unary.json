@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "square+reciprocal+log1p+expm1+erf",
+  "op": "grad_ext_unary",
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.7,
+        1.2,
+        2.3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        4.140753580941494,
+        6.292221594663786,
+        16.89174435538545
+      ]
+    },
+    {
+      "name": "grad_x",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        2.6524465354680498,
+        5.747562279841096,
+        14.693865858263349
+      ]
+    }
+  ],
+  "error": ""
+}

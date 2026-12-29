@@ -1,0 +1,51 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "log(x*x+1)",
+  "op": "grad_log_x2p1",
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.7,
+        -1.2,
+        2.3,
+        0.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.3987761199573678,
+        0.8919980393051105,
+        1.838961070712349,
+        0.0
+      ]
+    },
+    {
+      "name": "grad_x",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.9395973154362416,
+        -0.9836065573770492,
+        0.7313195548489667,
+        0.0
+      ]
+    }
+  ],
+  "error": ""
+}

@@ -1,0 +1,51 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float64 minimum elementwise, length 4",
+  "op": "minimum",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        1.5,
+        -2.0,
+        0.5,
+        3.25
+      ]
+    },
+    {
+      "name": "b",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.5,
+        2.0,
+        -1.5,
+        4.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.5,
+        -2.0,
+        -1.5,
+        3.25
+      ]
+    }
+  ],
+  "error": ""
+}

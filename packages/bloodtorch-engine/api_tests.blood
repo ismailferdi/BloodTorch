@@ -1,0 +1,52 @@
+namespace bloodtorch.engine
+
+test "creation helpers and like factories" {
+    let e = Engine.new()
+    let a = e.tensor_f64([1.0, 2.0, 3.0, 4.0], [2i64, 2i64], .F64, false)?
+    let b = e.tensor_i64([1i64, -2i64], [2i64], .I64, false)?
+    let c = e.tensor_bool([true, false], [2i64], .Bool, false)?
+    assert e.to_vec_f64(a.clone())? == [1.0, 2.0, 3.0, 4.0]
+    assert e.to_vec_i64(b.clone())? == [1i64, -2i64]
+    assert e.to_vec_f64(c)? == [1.0, 0.0]
+    let z = e.zeros_like(a.clone(), false)?
+    assert e.to_vec_f64(z)? == [0.0, 0.0, 0.0, 0.0]
+    let o = e.ones_like(a.clone(), false)?
+    assert e.to_vec_f64(o)? == [1.0, 1.0, 1.0, 1.0]
+    let f = e.full_like(a.clone(), 3.5, false)?
+    assert e.to_vec_f64(f)? == [3.5, 3.5, 3.5, 3.5]
+    let emp = e.empty([2i64, 2i64], .F32)?
+    assert emp.numel() == 4u64
+    // Tensor metadata shape/stride accessors and clone/detach
+    assert a.rank() == 2u64
+    assert a.numel() == 4u64
+    assert a.is_contiguous()
+    let d = e.detach(a.clone())
+    assert !d.requires_grad
+    let cl = e.clone_tensor(a.clone())?
+    assert e.to_vec_f64(cl)? == [1.0, 2.0, 3.0, 4.0]
+}
+
+test "grad mode toggle returns previous and controls recording" {
+    let e = Engine.new()
+    let x = e.tensor_f64([1.0, 2.0], [2i64], .F64, true)?
+    let prev = e.set_grad_enabled(false)
+    assert prev
+    let y = e.mul(x.clone(), x.clone())?
+    assert !y.requires_grad
+    let prev2 = e.set_grad_enabled(true)
+    assert !prev2
+    let z = e.mul(x.clone(), x.clone())?
+    assert z.requires_grad && !z.is_leaf()
+}
+
+test "random like factories" {
+    let e = Engine.new()
+    e.manual_seed(9u64)
+    let ref = e.zeros([3i64, 2i64], .F64, false)?
+    let r = e.rand_like(ref.clone(), false)?
+    assert r.shape.len() == 2u64 && r.numel() == 6u64
+    let n = e.randn_like(ref.clone(), false)?
+    assert n.shape.len() == 2u64 && n.numel() == 6u64
+    let v = e.to_vec_f64(r)?
+    for x in v { assert x >= 0.0 && x < 1.0 }
+}

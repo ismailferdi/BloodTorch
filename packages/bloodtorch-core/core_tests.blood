@@ -69,3 +69,25 @@ test "byte encoding round trip" {
     store_f16(mut data, 0u64, 1.5f32)
     assert load_f16(data, 0u64) == 1.5f32
 }
+
+test "dtype inventory covers torch dtypes and device" {
+    let dtypes: Vec<DType> = [.Bool, .U8, .I8, .I16, .I32, .I64, .F16, .BF16, .F32, .F64, .Complex64, .Complex128, .QInt8, .QUInt8, .QInt32, .QInt16, .QUInt4x2, .QUInt2x4]
+    assert dtypes.len() == 18u64
+    assert DType.Bool.name() == "bool"
+    assert DType.U8.name() == "uint8"
+    assert DType.I8.name() == "int8"
+    assert DType.I16.name() == "int16"
+    assert DType.I32.name() == "int32"
+    assert DType.I64.name() == "int64"
+    assert DType.F16.name() == "float16"
+    assert DType.BF16.name() == "bfloat16"
+    assert DType.F32.name() == "float32"
+    assert DType.F64.name() == "float64"
+    assert DType.Complex64.name() == "complex64"
+    assert DType.Complex128.name() == "complex128"
+    assert DType.F16.element_size() == 2u64
+    assert DType.Complex128.element_size() == 16u64
+    assert Device.Cpu.name() == "cpu"
+    assert Device.Cpu.is_cpu()
+    assert default_dtype() == .F32
+}

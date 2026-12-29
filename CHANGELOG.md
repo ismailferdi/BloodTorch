@@ -65,3 +65,22 @@
 - Tier 1 partial (105/950 done; no fully-validated symbol yet); Tier 3 not started; Tier 2
   paused at Gate 1; scalar-only kernels and large performance gap vs PyTorch; advanced indexing,
   sorting, linalg basics (beyond matmul), and full reductions still missing.
+
+## 0.3.0 — 2026-12-29 (complete-v1 Step 1: interpreter-free repository)
+
+### Changed
+- Branch `complete-v1` created from `master`; preserved history.
+- Removed all scripting-language frontend, tests, examples, tools, package metadata, and oracle
+  environments from the repository; moved legacy tooling copies to `~/bloodtorch-oracle/legacy/`.
+- Added versioned JSON golden fixtures `fixtures/v1/` (112 fixtures + `index.json`) generated
+  externally from PyTorch 2.16.0+cpu; added `packages/bloodtorch-fixtures` Blood test runner
+  decoding fixtures and verifying native Engine results and error categories.
+- Added Blood-native `Engine.stack`; added Blood tests for dtypes/device, creation/like
+  factories, grad-mode toggle, random-like factories, and normal constructor.
+- Added Blood-native inventory summary tool `tools/inventory/summarize.blood`; regenerated
+  README/COMPATIBILITY status blocks and `compat/status_summary.md`.
+- Updated `compat/inventory.csv`: Tier 1 differential rows reference fixture test, Tier 1 unit
+  rows reference Blood tests, removed-frontend rows downgraded to researched; Tier 1 99/950,
+  Tier 2 0/452, Tier 3 0/411 done.
+- Rewrote README, ARCHITECTURE, DECISIONS (ADR-012..015), COMPATIBILITY, CONTRIBUTING,
+  CLAUDE.md, PROGRESS.md for the Python-free workflow; removed obsolete benchmark report.

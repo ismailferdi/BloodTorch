@@ -1,0 +1,49 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "full((2,3),7) float64",
+  "op": "full",
+  "inputs": [
+    {
+      "name": "params",
+      "dtype": "float64",
+      "shape": [
+        1
+      ],
+      "values": [
+        7.0
+      ]
+    },
+    {
+      "name": "shape",
+      "dtype": "int64",
+      "shape": [
+        2
+      ],
+      "values": [
+        2.0,
+        3.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        2,
+        3
+      ],
+      "values": [
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0
+      ]
+    }
+  ],
+  "error": ""
+}

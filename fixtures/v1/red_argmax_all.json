@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float64 argmax over all elements",
+  "op": "argmax_all",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        2,
+        3
+      ],
+      "values": [
+        1.5,
+        -2.0,
+        3.0,
+        4.0,
+        0.5,
+        -1.5
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "int64",
+      "shape": [],
+      "values": [
+        3.0
+      ]
+    }
+  ],
+  "error": ""
+}

@@ -1,100 +1,83 @@
 # Contributing to BloodTorch
 
-BloodTorch is pre-alpha and under active construction. Keep the repository in a compiling,
-tested state after every change and update `PROGRESS.md` when you finish a session.
+BloodTorch is pre-alpha and under active construction on branch `complete-v1`. Keep the
+repository building, tests passing, and `PROGRESS.md` current after every session.
 
 ## Build and test
 
+Requirements: Blood toolchain 0.0.26 on PATH, Clang 16+. No interpreter runtime is required.
+
 ```sh
 blood check
-blood test                     # Blood unit/integration tests (42 currently)
-blood lint                     # no errors; advice backlog tracked in PROGRESS.md
-blood run bloodtorch.app.main                 # native Blood vertical-slice example
+blood test                     # Blood tests incl. golden fixtures (48 tests currently)
+blood lint
 blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so
+nm -D build/libbloodtorch.so | grep -c ' bt_'
+blood run bloodtorch.app.main
 ```
 
-Python frontend tests (no PyTorch required):
+Golden fixture tests (`packages/bloodtorch-fixtures/fixture_tests.blood`) read `fixtures/v1/`
+JSON files. Every fixture records `format_version`, `torch_version` (`2.16.0+cpu`), `seed`,
+`description`, `op`, inputs, expected outputs, and optional error category.
+
+## Fixture regeneration
+
+The fixture generator lives outside this repository at `~/bloodtorch-oracle/generate_fixtures`
+and uses the pinned test-only oracle environment (`~/BloodTorch/.venv-oracle`, removed from the
+repository after generation; recreate it with the pinned PyTorch 2.16.0+cpu build when needed).
+Regenerate fixtures outside the repo and commit the resulting `fixtures/v1/*.json` + `index.json`:
 
 ```sh
-PYTHONPATH=python python3 -m unittest discover -s tests/python
-# or with the workspace venv: PYTHONPATH=python .venv-oracle/bin/python -m unittest discover -s tests/python
+~/bloodtorch-oracle/generate_fixtures       # run with the external oracle environment
+blood test
 ```
 
-Differential tests against the pinned reference PyTorch (optional, requires `torch==2.16.0+cpu`
-in `.venv-oracle/`):
+Never edit a fixture by hand to match an implementation; regenerate from the oracle and record
+why. Fixture format v1 is documented in DECISIONS.md.
+
+## Inventory summary
+
+`compat/inventory.csv` is the source of truth. Do not hand-edit status tables:
 
 ```sh
-PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py
-PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --all
-PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/harness.py --symbol torch.add --grad
-PYTHONPATH=python .venv-oracle/bin/python tests/performance/bench_core.py
+blood run tools/inventory/summarize.blood
 ```
 
-Inventory regeneration (after changing statuses/tests):
+This regenerates `compat/status_summary.md` and the `<!-- BEGIN/END INVENTORY STATUS -->` blocks
+in README.md and COMPATIBILITY.md. Only `implemented`, `unit-tested`,
+`differential-tested`, and `fully-validated` count as progress; `researched` and `designed` do not.
 
-```sh
-PYTHONPATH=python .venv-oracle/bin/python tools/inventory/generate_inventory.py
-python3 tools/inventory/summarize.py
-```
+## Blood rules
 
-Always rebuild the cdylib after changing Blood code before running Python tests.
-
-## Toolchain rules
-
-- Pin and follow Blood 0.0.26; consult `blood guide <topic>`, the official skill references
-  (`~/.blood/toolchains/v0.0.26/share/skill/`), and test syntax with the real compiler.
-- Idiomatic Blood rules used in this repository:
-  - `pub`/`priv` on items and fields; no bare top-level helpers.
-  - Locals are mutable by default (`let`, never `let mut`); parameters are read borrows unless
-    written `mut`/`move`; call sites must match conventions.
-  - `fails { E }` rows and `?` propagation on fallible calls; `try { }` to convert failures.
-  - No `use`; reference full paths (`bloodtorch.core.BtError`).
-  - One statement per line, no trailing `;`, `//`/`///` comments only.
-  - Do not use `std.Unsafe`, raw pointers, or global mutable state without a documented reason.
-    Current Engine storage uses a `std.hot` boxed handle for FFI; the Engine owns all memory.
+- Follow the Blood 0.0.26 skill (`~/.blood/toolchains/v0.0.26/share/skill/`): `pub`/`priv` on
+  items/fields, `let` is mutable (no `let mut`), parameters borrow unless `mut`/`move`, explicit
+  `fails`/`?`, no `use` imports (qualified paths), one statement per line, `//`/`///` comments.
+- No `std.Unsafe` or raw pointers in the core without a `SAFETY:` justification.
+- Do not link against PyTorch/ATen/LibTorch; an oracle build may exist only in a test-only
+  environment outside the repository for fixture generation.
+- Never delete or weaken a test to make a build pass; record failures in `PROGRESS.md`.
 
 ## Adding an operator
 
-1. Add/extend the core implementation in the appropriate `engine/*.blood` file:
-   - Validate device/dtype/shape; compute broadcast shape and effective strides.
-   - Write output into a fresh local `Vec<u8>` (`store_scalar_*`), then create storage via
-     `e.tensor_from_bytes(...)`. Never mutate input storage.
-   - If differentiable, extend `autograd/graph.blood::OpKind` and attach the node via
-     `e.attach_node(move out, op, inputs)` so the Engine tensor table stays in sync, and add the
-     VJP in `engine/backward.blood`.
-   - Keep `Integer` semantics wrapping (`@overflow(wrap)` helpers) and bool semantics explicit.
-2. Add Blood tests in the matching `*_tests.blood` (normal, edge, empty, non-contiguous,
-   broadcasting, dtypes, NaN/inf as relevant).
-3. Expose through the C ABI: add to `tools/codegen/gen_ffi.py` when it fits the uniform pattern
-   and rerun `python3 tools/codegen/gen_ffi.py`; hand-write special wrappers next to `ffi/abi.blood`.
-4. Add ctypes signature/helper in `python/bloodtorch/_native.py` and Tensor/Python API in
-   `tensor.py`/`__init__.py`/modules.
-5. Add the operator to the dispatch subsystem when within dispatch scope: OpId in
-   `packages/bloodtorch-dispatch/registry.blood`, registration in
-   `packages/bloodtorch-engine/dispatch_glue.blood`, and a dispatch test verifying key
-   selection/routing. For differentiable ops add OpKind + VJP in `engine/backward.blood`; for
-   in-place variants bump the storage version and test saved-tensor modification errors.
-6. Add Python unit tests and a differential test case against PyTorch in
-   `tests/compatibility/diff_core.py` and/or `tests/compatibility/harness.py`.
-7. Register the implemented symbol with a real `test_ref` in
-   `tools/inventory/generate_inventory.py`, regenerate `compat/inventory.csv`, and run
-   `tools/inventory/summarize.py`. Update `PROGRESS.md`; never mark something complete without
-   passing tests, and promote status only when edge/error tests exist.
+1. Implement it in the suitable `packages/bloodtorch-engine/*.blood` file using Engine storage
+   helpers; validate device/dtype/shape, broadcast, and error categories.
+2. Add OpId + registration + dispatch routing in `packages/bloodtorch-dispatch` and
+   `packages/bloodtorch-engine/dispatch_glue.blood`; add a dispatch test where relevant.
+3. For differentiable ops add `OpKind` and a VJP in `engine/backward.blood`; add version-counter
+   coverage for in-place variants.
+4. Export through the C ABI in `packages/bloodtorch-ffi` (generated `ops.blood` pattern or
+   handwritten wrapper) and document status codes.
+5. Extend `~/bloodtorch-oracle/generate_fixtures`, regenerate fixtures, and add/extend Blood
+   tests covering main path, 0-dim/empty, non-contiguous, broadcasting, dtype promotion, error
+   paths, and finite-difference gradient checks in f64 where differentiable.
+6. Update the inventory row/test_ref in `compat/inventory.csv` (generator outside repo),
+   regenerate summaries with `blood run tools/inventory/summarize.blood`, and update docs
+   (`COMPATIBILITY.md`, `PROGRESS.md`). Never promote a status without the test that justifies it.
 
 ## Correctness and performance policy
 
-- Numerical correctness and PyTorch compatibility come first. Never silently return wrong values;
-  return a `BtError` failure instead of faking an implementation.
-- Use explicit error handling; add `BtError` variants only when they map to real failure modes and
-  update `ffi/abi.blood::status_of` plus `_native.py` error messages.
-- Benchmark before and after optimization. Record machine/CPU features/threads/shapes/iterations;
-  never invent benchmark results. Keep the scalar fallback and pass differential tests after any
-  fast-path change.
-- Preserve existing tests: do not delete or weaken a test to make a build pass.
-- Do not introduce PyTorch as a runtime dependency, and do not move tensor math into Python or C++.
-
-## Documentation
-
-Maintain `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `PROGRESS.md`, `DECISIONS.md`,
-`COMPATIBILITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` as the code evolves. When ending a session,
-record exact next steps and known limitations in `PROGRESS.md`.
+Numerical correctness and PyTorch compatibility come first. Never silently return wrong values;
+raise a clear error or leave the row as researched. Benchmarks must be measured, never estimated;
+record hardware, thread count, shapes, warmup, iterations, and raw timings in
+`compat/benchmarks_<date>.md`. Keep the scalar fallback and fixture tests passing after any
+optimization.

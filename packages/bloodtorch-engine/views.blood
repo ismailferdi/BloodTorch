@@ -405,3 +405,20 @@ pub fn Engine.cat(
         out
     }
 }
+
+/// Stack tensors along a new dimension `dim`.
+pub fn Engine.stack(
+    mut e: Engine,
+    tensors: Vec<bloodtorch.tensor.Tensor>,
+    dim: i64,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    if tensors.len() == 0u64 { fail bloodtorch.core.BtError.InvalidArgument }
+    let target = tensors[0].rank() + 1u64
+    let d = bloodtorch.core.normalize_dim(dim, target)?
+    let items: Vec<bloodtorch.tensor.Tensor> = Vec.with_capacity<bloodtorch.tensor.Tensor>(tensors.len())
+    for i in 0..tensors.len() {
+        let u = e.unsqueeze(tensors[i], d.to_i64())?
+        items.push(u)
+    }
+    e.cat(items, d.to_i64())?
+}

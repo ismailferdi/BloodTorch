@@ -1,0 +1,82 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "a @ b",
+  "op": "grad_matmul",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ]
+    },
+    {
+      "name": "b",
+      "dtype": "float64",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        1.0,
+        -2.0,
+        0.5,
+        3.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        2.0,
+        4.0,
+        5.0,
+        6.0
+      ]
+    },
+    {
+      "name": "grad_a",
+      "dtype": "float64",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        -1.0,
+        3.5,
+        -1.0,
+        3.5
+      ]
+    },
+    {
+      "name": "grad_b",
+      "dtype": "float64",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        4.0,
+        4.0,
+        6.0,
+        6.0
+      ]
+    }
+  ],
+  "error": ""
+}

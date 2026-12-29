@@ -1,0 +1,51 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float64 sum dim=0 keepdim=False",
+  "op": "sum_dim",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        2,
+        3
+      ],
+      "values": [
+        1.5,
+        -2.0,
+        3.0,
+        4.0,
+        0.5,
+        -1.5
+      ]
+    },
+    {
+      "name": "params",
+      "dtype": "int64",
+      "shape": [
+        2
+      ],
+      "values": [
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        5.5,
+        -1.5,
+        1.5
+      ]
+    }
+  ],
+  "error": ""
+}

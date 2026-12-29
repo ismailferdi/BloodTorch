@@ -118,7 +118,7 @@ torch,SymFloat,class,1,true,false,researched,,
 torch,SymInt,class,1,true,false,researched,,
 torch,SymIntType,class,1,true,false,researched,,
 torch,Tag,class,1,true,false,researched,,
-torch,Tensor,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_nested_shape,metadata/views/operators covered across frontend + differential tests
+torch,Tensor,class,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::creation helpers and like factories,Blood-native API test
 torch,TensorType,class,1,true,false,researched,,
 torch,ThroughputBenchmark,class,1,true,false,researched,,
 torch,TracingState,class,1,true,false,researched,,
@@ -130,7 +130,7 @@ torch,UnionType,class,1,true,false,researched,,
 torch,UntypedStorage,class,1,true,false,researched,,
 torch,Use,class,1,true,false,researched,,
 torch,Value,class,1,true,false,researched,,
-torch,abs,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,abs,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,abs_,function,1,true,false,researched,,
 torch,absolute,function,1,true,false,researched,,
 torch,accelerator,module,1,true,false,researched,,
@@ -140,7 +140,7 @@ torch,acosh,function,1,true,false,researched,,
 torch,acosh_,function,1,true,false,researched,,
 torch,adaptive_avg_pool1d,function,1,true,false,researched,,
 torch,adaptive_max_pool1d,function,1,true,false,researched,,
-torch,add,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,add,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,addbmm,function,1,true,false,researched,,
 torch,addcdiv,function,1,true,false,researched,,
 torch,addcmul,function,1,true,false,researched,,
@@ -151,7 +151,7 @@ torch,addr,function,1,true,false,researched,,
 torch,adjoint,function,1,true,false,researched,,
 torch,affine_grid_generator,function,1,true,false,researched,,
 torch,alias_copy,function,1,true,false,researched,,
-torch,all,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_extra_reductions,
+torch,all,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,allclose,function,1,true,false,researched,,
 torch,alpha_dropout,function,1,true,false,researched,,
 torch,alpha_dropout_,function,1,true,false,researched,,
@@ -159,8 +159,8 @@ torch,amax,function,1,true,false,researched,,
 torch,amin,function,1,true,false,researched,,
 torch,aminmax,function,1,true,false,researched,,
 torch,angle,function,1,true,false,researched,,
-torch,any,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_extra_reductions,
-torch,arange,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
+torch,any,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,arange,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,arccos,function,1,true,false,researched,,
 torch,arccos_,function,1,true,false,researched,,
 torch,arccosh,function,1,true,false,researched,,
@@ -175,15 +175,15 @@ torch,arctan_,function,1,true,false,researched,,
 torch,arctanh,function,1,true,false,researched,,
 torch,arctanh_,function,1,true,false,researched,,
 torch,are_deterministic_algorithms_enabled,function,1,true,false,researched,,
-torch,argmax,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_extra_reductions,
-torch,argmin,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_extra_reductions,
+torch,argmax,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,argmin,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,argsort,function,1,true,false,researched,,
 torch,argwhere,function,1,true,false,researched,,
 torch,as_strided,function,1,true,false,researched,,
 torch,as_strided_,function,1,true,false,researched,,
 torch,as_strided_copy,function,1,true,false,researched,,
 torch,as_strided_scatter,function,1,true,false,researched,,
-torch,as_tensor,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,as_tensor,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::creation helpers and like factories,Blood-native creation API
 torch,asarray,function,1,true,false,researched,,
 torch,asin,function,1,true,false,researched,,
 torch,asin_,function,1,true,false,researched,,
@@ -212,8 +212,8 @@ torch,batch_norm_gather_stats_with_counts,function,1,true,false,researched,,
 torch,batch_norm_stats,function,1,true,false,researched,,
 torch,batch_norm_update_stats,function,1,true,false,researched,,
 torch,bcomplex32,attribute,1,true,false,researched,,
-torch,bernoulli,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_randint_bernoulli_randperm,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
-torch,bfloat16,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,bernoulli,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng randint and bernoulli and randperm,Blood-native API test
+torch,bfloat16,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,bilinear,function,1,true,false,researched,,
 torch,binary_cross_entropy_with_logits,function,1,true,false,researched,,
 torch,bincount,function,1,true,false,researched,,
@@ -232,23 +232,23 @@ torch,bitwise_right_shift,function,1,true,false,researched,,
 torch,bitwise_xor,function,1,true,false,researched,,
 torch,blackman_window,function,1,true,false,researched,,
 torch,block_diag,function,1,true,false,researched,,
-torch,bmm,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_matmul,
-torch,bool,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,bmm,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,bool,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,broadcast_shapes,function,1,true,false,researched,,
 torch,broadcast_tensors,function,1,true,false,researched,,
 torch,broadcast_to,function,1,true,false,researched,,
 torch,bucketize,function,1,true,false,researched,,
 torch,can_cast,function,1,true,false,researched,,
 torch,cartesian_prod,function,1,true,false,researched,,
-torch,cat,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_views,
+torch,cat,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,ccol_indices_copy,function,1,true,false,researched,,
 torch,cdist,function,1,true,false,researched,,
-torch,cdouble,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
-torch,ceil,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,cdouble,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
+torch,ceil,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,ceil_,function,1,true,false,researched,,
 torch,celu,function,1,true,false,researched,,
 torch,celu_,function,1,true,false,researched,,
-torch,cfloat,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,cfloat,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,chain_matmul,function,1,true,false,researched,,
 torch,chalf,attribute,1,true,false,researched,,
 torch,channel_shuffle,function,1,true,false,researched,,
@@ -258,7 +258,7 @@ torch,cholesky_inverse,function,1,true,false,researched,,
 torch,cholesky_solve,function,1,true,false,researched,,
 torch,choose_qparams_optimized,function,1,true,false,researched,,
 torch,chunk,function,1,true,false,researched,,
-torch,clamp,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_clamp,
+torch,clamp,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,clamp_,function,1,true,false,researched,,
 torch,clamp_max,function,1,true,false,researched,,
 torch,clamp_max_,function,1,true,false,researched,,
@@ -274,9 +274,9 @@ torch,column_stack,function,1,true,false,researched,,
 torch,combinations,function,1,true,false,researched,,
 torch,compiled_with_cxx11_abi,function,1,true,false,researched,,
 torch,complex,function,1,true,false,researched,,
-torch,complex128,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,complex128,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,complex32,attribute,1,true,false,researched,,
-torch,complex64,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,complex64,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,concat,function,1,true,false,researched,,
 torch,concatenate,function,1,true,false,researched,,
 torch,cond,function,1,true,false,researched,,
@@ -295,7 +295,7 @@ torch,conv_transpose3d,function,1,true,false,researched,,
 torch,convolution,function,1,true,false,researched,,
 torch,copysign,function,1,true,false,researched,,
 torch,corrcoef,function,1,true,false,researched,,
-torch,cos,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,cos,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,cos_,function,1,true,false,researched,,
 torch,cosh,function,1,true,false,researched,,
 torch,cosh_,function,1,true,false,researched,,
@@ -321,7 +321,7 @@ torch,det,function,1,true,false,researched,,
 torch,detach,function,1,true,false,researched,,
 torch,detach_,function,1,true,false,researched,,
 torch,detach_copy,function,1,true,false,researched,,
-torch,device,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,CPU only
+torch,device,class,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,diag,function,1,true,false,researched,,
 torch,diag_embed,function,1,true,false,researched,,
 torch,diagflat,function,1,true,false,researched,,
@@ -331,42 +331,42 @@ torch,diagonal_scatter,function,1,true,false,researched,,
 torch,diff,function,1,true,false,researched,,
 torch,digamma,function,1,true,false,researched,,
 torch,dist,function,1,true,false,researched,,
-torch,div,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,div,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,divide,function,1,true,false,researched,,
-torch,dot,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_matmul,
-torch,double,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,dot,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,double,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,dropout,function,1,true,false,researched,,
 torch,dropout_,function,1,true,false,researched,,
 torch,dsmm,function,1,true,false,researched,,
 torch,dsplit,function,1,true,false,researched,,
 torch,dstack,function,1,true,false,researched,,
-torch,dtype,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,dtype,class,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,e,attribute,1,true,false,researched,,
 torch,einsum,function,1,true,false,researched,,
 torch,embedding,function,1,true,false,researched,,
 torch,embedding_bag,function,1,true,false,researched,,
 torch,embedding_renorm_,function,1,true,false,researched,,
-torch,empty,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,empty,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::creation helpers and like factories,Blood-native creation API
 torch,empty_like,function,1,true,false,researched,,
 torch,empty_permuted,function,1,true,false,researched,,
 torch,empty_quantized,function,1,true,false,researched,,
 torch,empty_strided,function,1,true,false,researched,,
-torch,enable_grad,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
-torch,eq,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_comparisons,
+torch,enable_grad,class,1,true,false,researched,,Blood-native API pending after legacy frontend removal
+torch,eq,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,equal,function,1,true,false,researched,,
-torch,erf,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,erf,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,erf_,function,1,true,false,researched,,
 torch,erfc,function,1,true,false,researched,,
 torch,erfc_,function,1,true,false,researched,,
 torch,erfinv,function,1,true,false,researched,,
-torch,exp,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,exp,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,exp2,function,1,true,false,researched,,
 torch,exp2_,function,1,true,false,researched,,
 torch,exp_,function,1,true,false,researched,,
 torch,expand_copy,function,1,true,false,researched,,
-torch,expm1,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,expm1,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,expm1_,function,1,true,false,researched,,
-torch,eye,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
+torch,eye,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,fake_quantize_per_channel_affine,function,1,true,false,researched,,
 torch,fake_quantize_per_tensor_affine,function,1,true,false,researched,,
 torch,fbgemm_linear_fp16_weight,function,1,true,false,researched,,
@@ -389,11 +389,11 @@ torch,flatten,function,1,true,false,researched,,
 torch,flip,function,1,true,false,researched,,
 torch,fliplr,function,1,true,false,researched,,
 torch,flipud,function,1,true,false,researched,,
-torch,float,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
-torch,float16,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
-torch,float32,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,float,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
+torch,float16,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
+torch,float32,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,float4_e2m1fn_x2,attribute,1,true,false,researched,,
-torch,float64,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,float64,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,float8_e4m3fn,attribute,1,true,false,researched,,
 torch,float8_e4m3fnuz,attribute,1,true,false,researched,,
 torch,float8_e5m2,attribute,1,true,false,researched,,
@@ -401,9 +401,9 @@ torch,float8_e5m2fnuz,attribute,1,true,false,researched,,
 torch,float8_e5m3fnu,attribute,1,true,false,researched,,
 torch,float8_e8m0fnu,attribute,1,true,false,researched,,
 torch,float_power,function,1,true,false,researched,,
-torch,floor,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,floor,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,floor_,function,1,true,false,researched,,
-torch,floor_divide,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,floor_divide,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,fmax,function,1,true,false,researched,,
 torch,fmin,function,1,true,false,researched,,
 torch,fmod,function,1,true,false,researched,,
@@ -417,14 +417,14 @@ torch,from_dlpack,function,1,true,false,researched,,
 torch,from_file,function,1,true,false,researched,,
 torch,from_numpy,function,1,true,false,researched,,
 torch,frombuffer,function,1,true,false,researched,,
-torch,full,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
-torch,full_like,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,full,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,full_like,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::creation helpers and like factories,Blood-native creation API
 torch,fused_moving_avg_obs_fake_quant,function,1,true,false,researched,,
 torch,futures,module,1,true,false,researched,,
 torch,gather,function,1,true,false,researched,,
 torch,gcd,function,1,true,false,researched,,
 torch,gcd_,function,1,true,false,researched,,
-torch,ge,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_comparisons,
+torch,ge,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,geqrf,function,1,true,false,researched,,
 torch,ger,function,1,true,true,researched,,deprecated in reference build
 torch,get_autocast_cpu_dtype,function,1,true,false,researched,,
@@ -433,7 +433,7 @@ torch,get_autocast_gpu_dtype,function,1,true,false,researched,,
 torch,get_autocast_ipu_dtype,function,1,true,false,researched,,
 torch,get_autocast_xla_dtype,function,1,true,false,researched,,
 torch,get_default_device,function,1,true,false,researched,,
-torch,get_default_dtype,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,get_default_dtype,function,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood-native API test
 torch,get_deterministic_debug_mode,function,1,true,false,researched,,
 torch,get_device,function,1,true,false,researched,,
 torch,get_device_module,function,1,true,false,researched,,
@@ -450,8 +450,8 @@ torch,grid_sampler_3d,function,1,true,false,researched,,
 torch,group_norm,function,1,true,false,researched,,
 torch,gru,function,1,true,false,researched,,
 torch,gru_cell,function,1,true,false,researched,,
-torch,gt,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_comparisons,
-torch,half,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,gt,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,half,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,hamming_window,function,1,true,false,researched,,
 torch,hann_window,function,1,true,false,researched,,
 torch,hardshrink,function,1,true,false,researched,,
@@ -487,23 +487,23 @@ torch,index_put_,function,1,true,false,researched,,
 torch,index_reduce,function,1,true,false,researched,,
 torch,index_select,function,1,true,false,researched,,
 torch,indices_copy,function,1,true,false,researched,,
-torch,inference_mode,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch,inference_mode,class,1,true,false,researched,,Blood-native API pending after legacy frontend removal
 torch,init_num_threads,function,1,true,false,researched,,
 torch,initial_seed,function,1,true,false,researched,,
 torch,inner,function,1,true,false,researched,,
 torch,instance_norm,function,1,true,false,researched,,
-torch,int,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,int,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,int1,attribute,1,true,false,researched,,
-torch,int16,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,int16,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,int2,attribute,1,true,false,researched,,
 torch,int3,attribute,1,true,false,researched,,
-torch,int32,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,int32,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,int4,attribute,1,true,false,researched,,
 torch,int5,attribute,1,true,false,researched,,
 torch,int6,attribute,1,true,false,researched,,
-torch,int64,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,int64,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,int7,attribute,1,true,false,researched,,
-torch,int8,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,int8,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,int_repr,function,1,true,false,researched,,
 torch,inverse,function,1,true,false,researched,,
 torch,is_anomaly_check_nan_enabled,function,1,true,false,researched,,
@@ -526,7 +526,7 @@ torch,is_nonzero,function,1,true,false,researched,,
 torch,is_same_size,function,1,true,false,researched,,
 torch,is_signed,function,1,true,false,researched,,
 torch,is_storage,function,1,true,false,researched,,
-torch,is_tensor,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,is_tensor,function,1,true,false,researched,,Blood-native API pending after legacy frontend removal
 torch,is_vulkan_available,function,1,true,false,researched,,
 torch,is_warn_always_enabled,function,1,true,false,researched,,
 torch,isclose,function,1,true,false,researched,,
@@ -548,19 +548,19 @@ torch,lcm,function,1,true,false,researched,,
 torch,lcm_,function,1,true,false,researched,,
 torch,ldexp,function,1,true,false,researched,,
 torch,ldexp_,function,1,true,false,researched,,
-torch,le,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_comparisons,
+torch,le,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,legacy_contiguous_format,attribute,1,true,false,researched,,
 torch,lerp,function,1,true,false,researched,,
 torch,less,function,1,true,false,researched,,
 torch,less_equal,function,1,true,false,researched,,
 torch,lgamma,function,1,true,false,researched,,
 torch,library,module,1,true,false,researched,,
-torch,linspace,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
+torch,linspace,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,lobpcg,function,1,true,false,researched,,
-torch,log,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,log,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,log10,function,1,true,false,researched,,
 torch,log10_,function,1,true,false,researched,,
-torch,log1p,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,log1p,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,log1p_,function,1,true,false,researched,,
 torch,log2,function,1,true,false,researched,,
 torch,log2_,function,1,true,false,researched,,
@@ -576,21 +576,21 @@ torch,logical_or,function,1,true,false,researched,,
 torch,logical_xor,function,1,true,false,researched,,
 torch,logit,function,1,true,false,researched,,
 torch,logit_,function,1,true,false,researched,,
-torch,logspace,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
+torch,logspace,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,logsumexp,function,1,true,false,researched,,
-torch,long,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,long,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,lstm,function,1,true,false,researched,,
 torch,lstm_cell,function,1,true,false,researched,,
-torch,lt,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_comparisons,
+torch,lt,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,lu,function,1,true,true,researched,,deprecated in reference build
 torch,lu_solve,function,1,true,true,researched,,deprecated in reference build
 torch,lu_unpack,function,1,true,false,researched,,
-torch,manual_seed,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_manual_seed_reproducible,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
+torch,manual_seed,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng deterministic under seed,Blood-native API test
 torch,margin_ranking_loss,function,1,true,false,researched,,
 torch,masked_fill,function,1,true,false,researched,,
 torch,masked_scatter,function,1,true,false,researched,,
 torch,masked_select,function,1,true,false,researched,,
-torch,matmul,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_matmul,
+torch,matmul,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,matrix_exp,function,1,true,false,researched,,
 torch,matrix_power,function,1,true,false,researched,,
 torch,max,function,1,true,false,researched,,
@@ -598,14 +598,14 @@ torch,max_pool1d,function,1,true,false,researched,,
 torch,max_pool1d_with_indices,function,1,true,false,researched,,
 torch,max_pool2d,function,1,true,false,researched,,
 torch,max_pool3d,function,1,true,false,researched,,
-torch,maximum,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
-torch,mean,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_reductions,
+torch,maximum,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,mean,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,median,function,1,true,false,researched,,
 torch,memory_format,class,1,true,false,researched,,
 torch,merge_type_from_type_comment,function,1,true,false,researched,,
 torch,meshgrid,function,1,true,false,researched,,
 torch,min,function,1,true,false,researched,,
-torch,minimum,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,minimum,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,miopen_batch_norm,function,1,true,false,researched,,
 torch,miopen_convolution,function,1,true,false,researched,,
 torch,miopen_convolution_add_relu,function,1,true,false,researched,,
@@ -620,13 +620,13 @@ torch,mkldnn_linear_backward_weights,function,1,true,false,researched,,
 torch,mkldnn_max_pool2d,function,1,true,false,researched,,
 torch,mkldnn_max_pool3d,function,1,true,false,researched,,
 torch,mkldnn_rnn_layer,function,1,true,false,researched,,
-torch,mm,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_matmul,
+torch,mm,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,mode,function,1,true,false,researched,,
 torch,monitor,module,1,true,false,researched,,
 torch,moveaxis,function,1,true,false,researched,,
 torch,movedim,function,1,true,false,researched,,
 torch,msort,function,1,true,false,researched,,
-torch,mul,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,mul,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,multinomial,function,1,true,false,researched,,
 torch,multiply,function,1,true,false,researched,,
 torch,multiprocessing,module,1,true,false,researched,,
@@ -647,24 +647,24 @@ torch,native_dropout,function,1,true,false,researched,,
 torch,native_group_norm,function,1,true,false,researched,,
 torch,native_layer_norm,function,1,true,false,researched,,
 torch,native_norm,function,1,true,false,researched,,
-torch,ne,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_comparisons,
-torch,neg,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,ne,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,neg,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,neg_,function,1,true,false,researched,,
 torch,negative,function,1,true,false,researched,,
 torch,negative_,function,1,true,false,researched,,
 torch,newaxis,attribute,1,true,false,researched,,
 torch,nextafter,function,1,true,false,researched,,
-torch,no_grad,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch,no_grad,class,1,true,false,researched,,Blood-native API pending after legacy frontend removal
 torch,nonzero,function,1,true,false,researched,,
 torch,nonzero_static,function,1,true,false,researched,,
 torch,norm,function,1,true,true,researched,,deprecated in reference build
 torch,norm_except_dim,function,1,true,false,researched,,
-torch,normal,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_normal_and_like,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
+torch,normal,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng normal mean and std constructor,Blood-native API test
 torch,not_equal,function,1,true,false,researched,,
 torch,nuclear_norm,function,1,true,false,researched,,
 torch,numel,function,1,true,false,researched,,
-torch,ones,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
-torch,ones_like,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,ones,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,ones_like,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::creation helpers and like factories,Blood-native creation API
 torch,ops,module,1,true,false,researched,,
 torch,orgqr,function,1,true,false,researched,,
 torch,ormqr,function,1,true,false,researched,,
@@ -682,7 +682,7 @@ torch,per_channel_affine_float_qparams,attribute,1,true,false,researched,,
 torch,per_channel_symmetric,attribute,1,true,false,researched,,
 torch,per_tensor_affine,attribute,1,true,false,researched,,
 torch,per_tensor_symmetric,attribute,1,true,false,researched,,
-torch,permute,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_views,
+torch,permute,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,permute_copy,function,1,true,false,researched,,
 torch,pi,attribute,1,true,false,researched,,
 torch,pinverse,function,1,true,false,researched,,
@@ -693,10 +693,10 @@ torch,poisson_nll_loss,function,1,true,false,researched,,
 torch,polar,function,1,true,false,researched,,
 torch,polygamma,function,1,true,false,researched,,
 torch,positive,function,1,true,false,researched,,
-torch,pow,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,pow,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,prelu,function,1,true,false,researched,,
 torch,preserve_format,attribute,1,true,false,researched,,
-torch,prod,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_reductions,
+torch,prod,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,promote_types,function,1,true,false,researched,,
 torch,put,function,1,true,false,researched,,
 torch,q_per_channel_axis,function,1,true,false,researched,,
@@ -725,24 +725,24 @@ torch,quint4x2,attribute,1,true,false,researched,,
 torch,quint8,attribute,1,true,false,researched,,
 torch,rad2deg,function,1,true,false,researched,,
 torch,rad2deg_,function,1,true,false,researched,,
-torch,rand,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_rand_range_and_mean,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
-torch,rand_like,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_normal_and_like,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
-torch,randint,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_randint_bernoulli_randperm,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
+torch,rand,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng uniform statistics,Blood-native API test
+torch,rand_like,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::random like factories,Blood-native API test
+torch,randint,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng randint and bernoulli and randperm,Blood-native API test
 torch,randint_like,function,1,true,false,researched,,
-torch,randn,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_randn_statistics,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
-torch,randn_like,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_normal_and_like,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
-torch,randperm,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_randint_bernoulli_randperm,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
+torch,randn,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng normal statistics,Blood-native API test
+torch,randn_like,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::random like factories,Blood-native API test
+torch,randperm,function,1,true,false,unit-tested,packages/bloodtorch-engine/random_tests.blood::rng randint and bernoulli and randperm,Blood-native API test
 torch,range,function,1,true,false,researched,,
 torch,ravel,function,1,true,false,researched,,
 torch,real,function,1,true,false,researched,,
-torch,reciprocal,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,reciprocal,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,reciprocal_,function,1,true,false,researched,,
-torch,relu,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,relu,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,relu_,function,1,true,false,researched,,
-torch,remainder,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,remainder,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,renorm,function,1,true,false,researched,,
 torch,repeat_interleave,function,1,true,false,researched,,
-torch,reshape,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_views,
+torch,reshape,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,resize_as_,function,1,true,false,researched,,
 torch,resize_as_sparse_,function,1,true,false,researched,,
 torch,resolve_conj,function,1,true,false,researched,,
@@ -756,7 +756,7 @@ torch,rnn_tanh,function,1,true,false,researched,,
 torch,rnn_tanh_cell,function,1,true,false,researched,,
 torch,roll,function,1,true,false,researched,,
 torch,rot90,function,1,true,false,researched,,
-torch,round,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,round,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,round_,function,1,true,false,researched,,
 torch,row_indices_copy,function,1,true,false,researched,,
 torch,row_stack,function,1,true,false,researched,,
@@ -771,7 +771,7 @@ torch,scatter,function,1,true,false,researched,,
 torch,scatter_add,function,1,true,false,researched,,
 torch,scatter_reduce,function,1,true,false,researched,,
 torch,searchsorted,function,1,true,false,researched,,
-torch,seed,function,1,true,false,unit-tested,tests/python/test_rng.py::TestRNG.test_manual_seed_reproducible,"independent xoshiro256** RNG, not PyTorch MT19937 bitstream"
+torch,seed,function,1,true,false,researched,,Blood-native API pending after legacy frontend removal
 torch,segment_reduce,function,1,true,false,researched,,
 torch,select,function,1,true,false,researched,,
 torch,select_copy,function,1,true,false,researched,,
@@ -790,24 +790,24 @@ torch,set_autocast_ipu_enabled,function,1,true,false,researched,,
 torch,set_autocast_xla_dtype,function,1,true,false,researched,,
 torch,set_autocast_xla_enabled,function,1,true,false,researched,,
 torch,set_default_device,function,1,true,false,researched,,
-torch,set_default_dtype,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
+torch,set_default_dtype,function,1,true,false,researched,,Blood-native API pending after legacy frontend removal
 torch,set_default_tensor_type,function,1,true,true,researched,,deprecated in reference build
 torch,set_deterministic_debug_mode,function,1,true,false,researched,,
 torch,set_float32_matmul_precision,function,1,true,false,researched,,
 torch,set_flush_denormal,function,1,true,false,researched,,
-torch,set_grad_enabled,class,1,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch,set_grad_enabled,class,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::grad mode toggle returns previous and controls recording,Blood-native API test
 torch,set_num_interop_threads,function,1,true,false,researched,,
 torch,set_num_threads,function,1,true,false,researched,,
 torch,set_printoptions,function,1,true,false,researched,,
 torch,set_rng_state,function,1,true,false,researched,,
 torch,set_warn_always,function,1,true,false,researched,,
 torch,sgn,function,1,true,false,researched,,
-torch,short,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
-torch,sigmoid,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,short,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
+torch,sigmoid,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,sigmoid_,function,1,true,false,researched,,
-torch,sign,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,sign,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,signbit,function,1,true,false,researched,,
-torch,sin,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,sin,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,sin_,function,1,true,false,researched,,
 torch,sinc,function,1,true,false,researched,,
 torch,sinc_,function,1,true,false,researched,,
@@ -836,22 +836,22 @@ torch,split_copy,function,1,true,false,researched,,
 torch,split_with_sizes,function,1,true,false,researched,,
 torch,split_with_sizes_copy,function,1,true,false,researched,,
 torch,spmm,function,1,true,false,researched,,
-torch,sqrt,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,sqrt,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,sqrt_,function,1,true,false,researched,,
-torch,square,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,square,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,square_,function,1,true,false,researched,,
 torch,squeeze,function,1,true,false,researched,,
 torch,squeeze_copy,function,1,true,false,researched,,
 torch,sspaddmm,function,1,true,false,researched,,
-torch,stack,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_views,
+torch,stack,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,std,function,1,true,false,researched,,
 torch,std_mean,function,1,true,false,researched,,
 torch,stft,function,1,true,true,researched,,deprecated in reference build
 torch,storage,module,1,true,false,researched,,
 torch,strided,attribute,1,true,false,researched,,
-torch,sub,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_binary,
+torch,sub,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,subtract,function,1,true,false,researched,,
-torch,sum,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_reductions,
+torch,sum,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,svd,function,1,true,false,researched,,
 torch,svd_lowrank,function,1,true,false,researched,,
 torch,swapaxes,function,1,true,false,researched,,
@@ -873,9 +873,9 @@ torch,take,function,1,true,false,researched,,
 torch,take_along_dim,function,1,true,false,researched,,
 torch,tan,function,1,true,false,researched,,
 torch,tan_,function,1,true,false,researched,,
-torch,tanh,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,tanh,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,tanh_,function,1,true,false,researched,,
-torch,tensor,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_tensor_inference,
+torch,tensor,function,1,true,false,unit-tested,packages/bloodtorch-engine/engine_tests.blood::tensor creation and reading,Blood-native creation API
 torch,tensor_split,function,1,true,false,researched,,
 torch,tensordot,function,1,true,false,researched,,
 torch,thread_safe_generator,function,1,true,false,researched,,
@@ -887,7 +887,7 @@ torch,topk,function,1,true,false,researched,,
 torch,torch,module,1,true,false,researched,,
 torch,torch_version,module,1,true,false,researched,,
 torch,trace,function,1,true,false,researched,,
-torch,transpose,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_views,
+torch,transpose,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,transpose_copy,function,1,true,false,researched,,
 torch,trapezoid,function,1,true,false,researched,,
 torch,trapz,function,1,true,false,researched,,
@@ -898,7 +898,7 @@ torch,triplet_margin_loss,function,1,true,false,researched,,
 torch,triu,function,1,true,false,researched,,
 torch,triu_indices,function,1,true,false,researched,,
 torch,true_divide,function,1,true,false,researched,,
-torch,trunc,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_unary,
+torch,trunc,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
 torch,trunc_,function,1,true,false,researched,,
 torch,typename,function,1,true,false,researched,,
 torch,uint1,attribute,1,true,false,researched,,
@@ -911,7 +911,7 @@ torch,uint5,attribute,1,true,false,researched,,
 torch,uint6,attribute,1,true,false,researched,,
 torch,uint64,attribute,1,true,false,researched,,
 torch,uint7,attribute,1,true,false,researched,,
-torch,uint8,attribute,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,Python frontend dtype object/alias; promotion validated in diff_core.test_promotion
+torch,uint8,attribute,1,true,false,unit-tested,packages/bloodtorch-core/core_tests.blood::dtype inventory covers torch dtypes and device,Blood DType/Device coverage
 torch,unbind,function,1,true,false,researched,,
 torch,unbind_copy,function,1,true,false,researched,,
 torch,unflatten,function,1,true,false,researched,,
@@ -947,14 +947,14 @@ torch,windows,module,1,true,false,researched,,
 torch,xlogy,function,1,true,false,researched,,
 torch,xlogy_,function,1,true,false,researched,,
 torch,zero_,function,1,true,false,researched,,
-torch,zeros,function,1,true,false,differential-tested,tests/compatibility/diff_core.py::test_creation,
-torch,zeros_like,function,1,true,false,unit-tested,tests/python/test_frontend.py::TestCreationAndMetadata.test_misc_api,
-torch,autograd,module,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,"grad-mode contexts, backward, grad"
+torch,zeros,function,1,true,false,differential-tested,packages/bloodtorch-fixtures/fixture_tests.blood::golden fixtures reproduce PyTorch 2.16.0 CPU,verified by golden fixture vs torch 2.16.0+cpu
+torch,zeros_like,function,1,true,false,unit-tested,packages/bloodtorch-engine/api_tests.blood::creation helpers and like factories,Blood-native creation API
+torch,autograd,module,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch,func,module,2,true,false,researched,,
 torch,functional,module,2,true,false,researched,,
 torch,load,function,2,true,false,researched,,
-torch,nn,module,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_classifier_adam,Python orchestration over native ops; native Blood nn pending; partial surface
-torch,optim,module,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_sgd_momentum,Python orchestration over native ops; partial surface
+torch,nn,module,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch,optim,module,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch,save,function,2,true,false,researched,,
 torch,serialization,module,2,true,false,researched,,
 torch,utils,module,2,true,false,researched,,
@@ -965,31 +965,31 @@ torch.autograd,ProfilerActivity,class,2,true,false,researched,,
 torch.autograd,ProfilerState,class,2,true,false,researched,,
 torch.autograd,Variable,class,2,true,false,researched,,
 torch.autograd,anomaly_mode,module,2,true,false,researched,,
-torch.autograd,backward,function,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch.autograd,backward,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.autograd,detect_anomaly,class,2,true,false,researched,,
-torch.autograd,enable_grad,class,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch.autograd,enable_grad,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.autograd,enforce_grad_layout_policy,class,2,true,false,researched,,
 torch.autograd,forward_ad,module,2,true,false,researched,,
 torch.autograd,function,module,2,true,false,researched,,
 torch.autograd,functional,module,2,true,false,researched,,
-torch.autograd,grad,function,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch.autograd,grad,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.autograd,grad_mode,module,2,true,false,researched,,
 torch.autograd,gradcheck,function,2,true,false,researched,,
 torch.autograd,gradgradcheck,function,2,true,false,researched,,
 torch.autograd,graph,module,2,true,false,researched,,
 torch.autograd,handle_torch_function,function,2,true,false,researched,,
 torch.autograd,has_torch_function,function,2,true,false,researched,,
-torch.autograd,inference_mode,class,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch.autograd,inference_mode,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.autograd,is_multithreading_enabled,function,2,true,false,researched,,
 torch.autograd,is_tensor_like,function,2,true,false,researched,,
 torch.autograd,is_view_replay_enabled,function,2,true,false,researched,,
 torch.autograd,kineto_available,function,2,true,false,researched,,
-torch.autograd,no_grad,class,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch.autograd,no_grad,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.autograd,profiler,module,2,true,false,researched,,
 torch.autograd,profiler_legacy,module,2,true,false,researched,,
 torch.autograd,profiler_util,module,2,true,false,researched,,
 torch.autograd,set_detect_anomaly,class,2,true,false,researched,,
-torch.autograd,set_grad_enabled,class,2,true,false,unit-tested,tests/python/test_frontend.py::TestAutograd.test_autograd_module_apis,
+torch.autograd,set_grad_enabled,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.autograd,set_multithreading_enabled,class,2,true,false,researched,,
 torch.autograd,torch,module,2,true,false,researched,,
 torch.autograd,variable,function,2,true,false,researched,,
@@ -1004,12 +1004,12 @@ torch.nn,AlphaDropout,class,2,true,false,researched,,
 torch.nn,AvgPool1d,class,2,true,false,researched,,
 torch.nn,AvgPool2d,class,2,true,false,researched,,
 torch.nn,AvgPool3d,class,2,true,false,researched,,
-torch.nn,BCELoss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
+torch.nn,BCELoss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,BCEWithLogitsLoss,class,2,true,false,researched,,
 torch.nn,BatchNorm1d,class,2,true,false,researched,,
 torch.nn,BatchNorm2d,class,2,true,false,researched,,
 torch.nn,BatchNorm3d,class,2,true,false,researched,,
-torch.nn,Bilinear,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
+torch.nn,Bilinear,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,Buffer,class,2,true,false,researched,,
 torch.nn,CELU,class,2,true,false,researched,,
 torch.nn,CTCLoss,class,2,true,false,researched,,
@@ -1028,21 +1028,21 @@ torch.nn,ConvTranspose2d,class,2,true,false,researched,,
 torch.nn,ConvTranspose3d,class,2,true,false,researched,,
 torch.nn,CosineEmbeddingLoss,class,2,true,false,researched,,
 torch.nn,CosineSimilarity,class,2,true,false,researched,,
-torch.nn,CrossEntropyLoss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
+torch.nn,CrossEntropyLoss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,DataParallel,class,2,true,false,researched,,
-torch.nn,Dropout,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_dropout_eval,Python nn layer over native ops
+torch.nn,Dropout,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,Dropout1d,class,2,true,false,researched,,
 torch.nn,Dropout2d,class,2,true,false,researched,,
 torch.nn,Dropout3d,class,2,true,false,researched,,
 torch.nn,ELU,class,2,true,false,researched,,
-torch.nn,Embedding,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_embedding,Python nn layer over native ops
+torch.nn,Embedding,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,EmbeddingBag,class,2,true,false,researched,,
 torch.nn,FeatureAlphaDropout,class,2,true,false,researched,,
-torch.nn,Flatten,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
+torch.nn,Flatten,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,Fold,class,2,true,false,researched,,
 torch.nn,FractionalMaxPool2d,class,2,true,false,researched,,
 torch.nn,FractionalMaxPool3d,class,2,true,false,researched,,
-torch.nn,GELU,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
+torch.nn,GELU,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,GLU,class,2,true,false,researched,,
 torch.nn,GRU,class,2,true,false,researched,,
 torch.nn,GRUCell,class,2,true,false,researched,,
@@ -1054,12 +1054,12 @@ torch.nn,Hardswish,class,2,true,false,researched,,
 torch.nn,Hardtanh,class,2,true,false,researched,,
 torch.nn,HingeEmbeddingLoss,class,2,true,false,researched,,
 torch.nn,HuberLoss,class,2,true,false,researched,,
-torch.nn,Identity,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
+torch.nn,Identity,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,InstanceNorm1d,class,2,true,false,researched,,
 torch.nn,InstanceNorm2d,class,2,true,false,researched,,
 torch.nn,InstanceNorm3d,class,2,true,false,researched,,
-torch.nn,KLDivLoss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
-torch.nn,L1Loss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
+torch.nn,KLDivLoss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,L1Loss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,LPPool1d,class,2,true,false,researched,,
 torch.nn,LPPool2d,class,2,true,false,researched,,
 torch.nn,LPPool3d,class,2,true,false,researched,,
@@ -1079,14 +1079,14 @@ torch.nn,LazyInstanceNorm1d,class,2,true,false,researched,,
 torch.nn,LazyInstanceNorm2d,class,2,true,false,researched,,
 torch.nn,LazyInstanceNorm3d,class,2,true,false,researched,,
 torch.nn,LazyLinear,class,2,true,false,researched,,
-torch.nn,LeakyReLU,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
-torch.nn,Linear,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_linear_regression_sgd,Python nn layer over native ops
+torch.nn,LeakyReLU,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,Linear,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,LinearCrossEntropyLoss,class,2,true,false,researched,,
 torch.nn,LinearCrossEntropyOptions,class,2,true,false,researched,,
 torch.nn,LocalResponseNorm,class,2,true,false,researched,,
 torch.nn,LogSigmoid,class,2,true,false,researched,,
-torch.nn,LogSoftmax,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
-torch.nn,MSELoss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
+torch.nn,LogSoftmax,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,MSELoss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,MarginRankingLoss,class,2,true,false,researched,,
 torch.nn,MaxPool1d,class,2,true,false,researched,,
 torch.nn,MaxPool2d,class,2,true,false,researched,,
@@ -1095,19 +1095,19 @@ torch.nn,MaxUnpool1d,class,2,true,false,researched,,
 torch.nn,MaxUnpool2d,class,2,true,false,researched,,
 torch.nn,MaxUnpool3d,class,2,true,false,researched,,
 torch.nn,Mish,class,2,true,false,researched,,
-torch.nn,Module,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_state_dict_roundtrip,Python nn layer over native ops
-torch.nn,ModuleDict,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_sequential_and_module_lists,Python nn layer over native ops
-torch.nn,ModuleList,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_sequential_and_module_lists,Python nn layer over native ops
+torch.nn,Module,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,ModuleDict,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,ModuleList,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,MultiLabelMarginLoss,class,2,true,false,researched,,
 torch.nn,MultiLabelSoftMarginLoss,class,2,true,false,researched,,
 torch.nn,MultiMarginLoss,class,2,true,false,researched,,
 torch.nn,MultiheadAttention,class,2,true,false,researched,,
-torch.nn,NLLLoss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
+torch.nn,NLLLoss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,PReLU,class,2,true,false,researched,,
 torch.nn,PairwiseDistance,class,2,true,false,researched,,
-torch.nn,Parameter,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_sequential_and_module_lists,Python nn layer over native ops
-torch.nn,ParameterDict,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_sequential_and_module_lists,Python nn layer over native ops
-torch.nn,ParameterList,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_sequential_and_module_lists,Python nn layer over native ops
+torch.nn,Parameter,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,ParameterDict,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,ParameterList,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,PixelShuffle,class,2,true,false,researched,,
 torch.nn,PixelUnshuffle,class,2,true,false,researched,,
 torch.nn,PoissonNLLLoss,class,2,true,false,researched,,
@@ -1116,7 +1116,7 @@ torch.nn,RNN,class,2,true,false,researched,,
 torch.nn,RNNBase,class,2,true,false,researched,,
 torch.nn,RNNCell,class,2,true,false,researched,,
 torch.nn,RReLU,class,2,true,false,researched,,
-torch.nn,ReLU,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_classifier_adam,Python nn layer over native ops
+torch.nn,ReLU,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,ReLU6,class,2,true,false,researched,,
 torch.nn,ReflectionPad1d,class,2,true,false,researched,,
 torch.nn,ReflectionPad2d,class,2,true,false,researched,,
@@ -1125,19 +1125,19 @@ torch.nn,ReplicationPad1d,class,2,true,false,researched,,
 torch.nn,ReplicationPad2d,class,2,true,false,researched,,
 torch.nn,ReplicationPad3d,class,2,true,false,researched,,
 torch.nn,SELU,class,2,true,false,researched,,
-torch.nn,Sequential,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_classifier_adam,Python nn layer over native ops
+torch.nn,Sequential,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,SiLU,class,2,true,false,researched,,
-torch.nn,Sigmoid,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
-torch.nn,SmoothL1Loss,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_loss_modules,Python nn layer over native ops
+torch.nn,Sigmoid,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn,SmoothL1Loss,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,SoftMarginLoss,class,2,true,true,researched,,deprecated in reference build
-torch.nn,Softmax,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
+torch.nn,Softmax,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,Softmax2d,class,2,true,false,researched,,
 torch.nn,Softmin,class,2,true,false,researched,,
 torch.nn,Softplus,class,2,true,false,researched,,
 torch.nn,Softshrink,class,2,true,false,researched,,
 torch.nn,Softsign,class,2,true,false,researched,,
 torch.nn,SyncBatchNorm,class,2,true,false,researched,,
-torch.nn,Tanh,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_classifier_adam,Python nn layer over native ops
+torch.nn,Tanh,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,Tanhshrink,class,2,true,false,researched,,
 torch.nn,Threshold,class,2,true,false,researched,,
 torch.nn,Transformer,class,2,true,false,researched,,
@@ -1147,7 +1147,7 @@ torch.nn,TransformerEncoder,class,2,true,false,researched,,
 torch.nn,TransformerEncoderLayer,class,2,true,false,researched,,
 torch.nn,TripletMarginLoss,class,2,true,false,researched,,
 torch.nn,TripletMarginWithDistanceLoss,class,2,true,false,researched,,
-torch.nn,Unflatten,class,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_misc_modules,Python nn layer over native ops
+torch.nn,Unflatten,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,Unfold,class,2,true,false,researched,,
 torch.nn,UninitializedBuffer,class,2,true,false,researched,,
 torch.nn,UninitializedParameter,class,2,true,false,researched,,
@@ -1160,7 +1160,7 @@ torch.nn,ZeroPad3d,class,2,true,false,researched,,
 torch.nn,attention,module,2,true,false,researched,,
 torch.nn,common_types,module,2,true,false,researched,,
 torch.nn,factory_kwargs,function,2,true,false,researched,,
-torch.nn,functional,module,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,Python nn layer over native ops
+torch.nn,functional,module,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn,grad,module,2,true,false,researched,,
 torch.nn,init,module,2,true,false,researched,,
 torch.nn,intrinsic,module,2,true,false,researched,,
@@ -1195,7 +1195,7 @@ torch.nn.functional,avg_pool2d,function,2,true,false,researched,,
 torch.nn.functional,avg_pool3d,function,2,true,false,researched,,
 torch.nn.functional,batch_norm,function,2,true,false,researched,,
 torch.nn.functional,bilinear,function,2,true,false,researched,,
-torch.nn.functional,binary_cross_entropy,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,
+torch.nn.functional,binary_cross_entropy,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,binary_cross_entropy_with_logits,function,2,true,false,researched,,
 torch.nn.functional,boolean_dispatch,function,2,true,false,researched,,
 torch.nn.functional,celu,function,2,true,false,researched,,
@@ -1210,13 +1210,13 @@ torch.nn.functional,conv_transpose2d,function,2,true,false,researched,,
 torch.nn.functional,conv_transpose3d,function,2,true,false,researched,,
 torch.nn.functional,cosine_embedding_loss,function,2,true,true,researched,,deprecated in reference build
 torch.nn.functional,cosine_similarity,function,2,true,false,researched,,
-torch.nn.functional,cross_entropy,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,
+torch.nn.functional,cross_entropy,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,ctc_loss,function,2,true,false,researched,,
 torch.nn.functional,dropout,function,2,true,false,researched,,
 torch.nn.functional,dropout1d,function,2,true,false,researched,,
 torch.nn.functional,dropout2d,function,2,true,false,researched,,
 torch.nn.functional,dropout3d,function,2,true,false,researched,,
-torch.nn.functional,elu,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_activations,
+torch.nn.functional,elu,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,elu_,function,2,true,false,researched,,
 torch.nn.functional,embedding,function,2,true,false,researched,,
 torch.nn.functional,embedding_bag,function,2,true,false,researched,,
@@ -1227,7 +1227,7 @@ torch.nn.functional,fractional_max_pool2d_with_indices,function,2,true,false,res
 torch.nn.functional,fractional_max_pool3d,function,2,true,false,researched,,
 torch.nn.functional,fractional_max_pool3d_with_indices,function,2,true,false,researched,,
 torch.nn.functional,gaussian_nll_loss,function,2,true,false,researched,,
-torch.nn.functional,gelu,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_activations,gelu uses tanh approximation (no erf exposed yet)
+torch.nn.functional,gelu,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,glu,function,2,true,false,researched,,
 torch.nn.functional,grad,module,2,true,false,researched,,
 torch.nn.functional,grid_sample,function,2,true,false,researched,,
@@ -1247,15 +1247,15 @@ torch.nn.functional,hinge_embedding_loss,function,2,true,true,researched,,deprec
 torch.nn.functional,huber_loss,function,2,true,false,researched,,
 torch.nn.functional,instance_norm,function,2,true,false,researched,,
 torch.nn.functional,interpolate,function,2,true,false,researched,,
-torch.nn.functional,kl_div,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,
-torch.nn.functional,l1_loss,function,2,true,true,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,deprecated in reference build
+torch.nn.functional,kl_div,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.nn.functional,l1_loss,function,2,true,true,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,layer_norm,function,2,true,false,researched,,
-torch.nn.functional,leaky_relu,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_activations,
+torch.nn.functional,leaky_relu,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,leaky_relu_,function,2,true,false,researched,,
-torch.nn.functional,linear,function,2,true,false,unit-tested,tests/python/test_training.py::TestTraining.test_classifier_adam,
+torch.nn.functional,linear,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,linear_cross_entropy,function,2,true,false,researched,,
 torch.nn.functional,local_response_norm,function,2,true,false,researched,,
-torch.nn.functional,log_softmax,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_softmax_log_softmax,
+torch.nn.functional,log_softmax,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,logsigmoid,function,2,true,false,researched,,
 torch.nn.functional,lp_pool1d,function,2,true,false,researched,,
 torch.nn.functional,lp_pool2d,function,2,true,false,researched,,
@@ -1271,13 +1271,13 @@ torch.nn.functional,max_unpool1d,function,2,true,false,researched,,
 torch.nn.functional,max_unpool2d,function,2,true,false,researched,,
 torch.nn.functional,max_unpool3d,function,2,true,false,researched,,
 torch.nn.functional,mish,function,2,true,false,researched,,
-torch.nn.functional,mse_loss,function,2,true,true,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,deprecated in reference build
+torch.nn.functional,mse_loss,function,2,true,true,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,multi_head_attention_forward,function,2,true,false,researched,,
 torch.nn.functional,multi_margin_loss,function,2,true,false,researched,,
 torch.nn.functional,multilabel_margin_loss,function,2,true,true,researched,,deprecated in reference build
 torch.nn.functional,multilabel_soft_margin_loss,function,2,true,false,researched,,
 torch.nn.functional,native_channel_shuffle,function,2,true,false,researched,,
-torch.nn.functional,nll_loss,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,
+torch.nn.functional,nll_loss,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,normalize,function,2,true,false,researched,,
 torch.nn.functional,np,attribute,2,true,false,researched,,
 torch.nn.functional,one_hot,function,2,true,false,researched,,
@@ -1290,7 +1290,7 @@ torch.nn.functional,poisson_nll_loss,function,2,true,false,researched,,
 torch.nn.functional,prelu,function,2,true,false,researched,,
 torch.nn.functional,quantize_tensor,function,2,true,false,researched,,
 torch.nn.functional,quantize_tensor_dual,function,2,true,false,researched,,
-torch.nn.functional,relu,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_activations,
+torch.nn.functional,relu,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,relu6,function,2,true,false,researched,,
 torch.nn.functional,relu_,function,2,true,false,researched,,
 torch.nn.functional,reproducibility_notes,attribute,2,true,false,researched,,
@@ -1304,17 +1304,17 @@ torch.nn.functional,scaled_grouped_mm,function,2,true,false,researched,,
 torch.nn.functional,scaled_mm,function,2,true,false,researched,,
 torch.nn.functional,selu,function,2,true,false,researched,,
 torch.nn.functional,selu_,function,2,true,false,researched,,
-torch.nn.functional,sigmoid,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_activations,
+torch.nn.functional,sigmoid,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,silu,function,2,true,false,researched,,
-torch.nn.functional,smooth_l1_loss,function,2,true,true,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_losses,deprecated in reference build
+torch.nn.functional,smooth_l1_loss,function,2,true,true,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,soft_margin_loss,function,2,true,true,researched,,deprecated in reference build
-torch.nn.functional,softmax,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_softmax_log_softmax,
+torch.nn.functional,softmax,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,softmin,function,2,true,false,researched,,
 torch.nn.functional,softplus,function,2,true,false,researched,,
 torch.nn.functional,softshrink,function,2,true,false,researched,,
 torch.nn.functional,softsign,function,2,true,false,researched,,
 torch.nn.functional,sparse_support_notes,attribute,2,true,false,researched,,
-torch.nn.functional,tanh,function,2,true,false,unit-tested,tests/python/test_nn_functional.py::TestFunctional.test_activations,
+torch.nn.functional,tanh,function,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.nn.functional,tanhshrink,function,2,true,false,researched,,
 torch.nn.functional,tf32_notes,attribute,2,true,false,researched,,
 torch.nn.functional,threshold,function,2,true,false,researched,,
@@ -1326,22 +1326,22 @@ torch.nn.functional,unfold,function,2,true,false,researched,,
 torch.nn.functional,upsample,function,2,true,true,researched,,deprecated in reference build
 torch.nn.functional,upsample_bilinear,function,2,true,true,researched,,deprecated in reference build
 torch.nn.functional,upsample_nearest,function,2,true,true,researched,,deprecated in reference build
-torch.optim,ASGD,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,Adadelta,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
+torch.optim,ASGD,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,Adadelta,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.optim,Adafactor,class,2,true,false,researched,,
-torch.optim,Adagrad,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,Adam,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,AdamW,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,Adamax,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,LBFGS,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_lbfgs_not_implemented,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
+torch.optim,Adagrad,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,Adam,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,AdamW,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,Adamax,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,LBFGS,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.optim,Muon,class,2,true,false,researched,,
-torch.optim,NAdam,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_unimplemented_optimizers_raise,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
-torch.optim,Optimizer,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_param_groups,Python optimizer over native ops
-torch.optim,RAdam,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_unimplemented_optimizers_raise,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
-torch.optim,RMSprop,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,Rprop,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,SGD,class,2,true,false,unit-tested,tests/python/test_optim.py::TestOptim.test_reference_matches_oracle,matches PyTorch oracle over 3-step f64 quadratic reference
-torch.optim,SparseAdam,class,2,true,false,designed,tests/python/test_optim.py::TestOptim.test_unimplemented_optimizers_raise,exact algorithm is not implemented; class is not usable for training; step raises NotImplementedError
+torch.optim,NAdam,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,Optimizer,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,RAdam,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,RMSprop,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,Rprop,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,SGD,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
+torch.optim,SparseAdam,class,2,true,false,researched,,legacy frontend removed; Blood-native implementation pending
 torch.optim,functional,module,2,true,false,researched,,
 torch.optim,lr_scheduler,module,2,true,false,researched,,
 torch.optim,preserve_state_dtype_on_load,function,2,true,false,researched,,

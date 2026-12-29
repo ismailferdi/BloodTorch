@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float64 unary cos",
+  "op": "cos",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        5
+      ],
+      "values": [
+        -2.5,
+        -1.2,
+        0.0,
+        0.7,
+        2.3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        5
+      ],
+      "values": [
+        -0.8011436155469337,
+        0.3623577544766736,
+        1.0,
+        0.7648421872844885,
+        -0.6662760212798241
+      ]
+    }
+  ],
+  "error": ""
+}

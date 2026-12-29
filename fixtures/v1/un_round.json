@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float64 unary round",
+  "op": "round",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        2.5,
+        -2.5,
+        0.5,
+        -0.5
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        2.0,
+        -2.0,
+        0.0,
+        -0.0
+      ]
+    }
+  ],
+  "error": ""
+}

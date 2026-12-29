@@ -77,3 +77,20 @@ test "rng randint and bernoulli and randperm" {
         seen[x.to_u64()] = true
     }
 }
+
+test "rng normal mean and std constructor" {
+    let e = Engine.new()
+    e.manual_seed(11u64)
+    let t = e.normal(2.0, 0.5, [4000i64], .F64, false)?
+    let v = e.to_vec_f64(t)?
+    let sum: f64 = 0.0
+    let sq: f64 = 0.0
+    for x in v {
+        sum += x
+        sq += (x - 2.0) * (x - 2.0)
+    }
+    let mean = sum / 4000.0
+    let var = sq / 4000.0
+    assert mean > 1.97 && mean < 2.03
+    assert var > 0.22 && var < 0.28
+}

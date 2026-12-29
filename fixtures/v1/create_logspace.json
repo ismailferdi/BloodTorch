@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "logspace(0,2,3,base=10) float64",
+  "op": "logspace",
+  "inputs": [
+    {
+      "name": "params",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.0,
+        2.0,
+        3.0,
+        10.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        1.0,
+        10.0,
+        100.0
+      ]
+    }
+  ],
+  "error": ""
+}

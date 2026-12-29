@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "(x+3)**3",
+  "op": "grad_pow",
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.7,
+        -1.2,
+        2.3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        50.653000000000006,
+        5.832000000000001,
+        148.87699999999998
+      ]
+    },
+    {
+      "name": "grad_x",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        41.07000000000001,
+        9.72,
+        84.26999999999998
+      ]
+    }
+  ],
+  "error": ""
+}

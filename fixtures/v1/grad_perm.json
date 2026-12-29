@@ -1,0 +1,53 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "reshape(2,2).transpose(0,1).unsqueeze(0)",
+  "op": "grad_perm",
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        1,
+        2,
+        2
+      ],
+      "values": [
+        1.0,
+        3.0,
+        2.0,
+        4.0
+      ]
+    },
+    {
+      "name": "grad_x",
+      "dtype": "float64",
+      "shape": [
+        4
+      ],
+      "values": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "error": ""
+}

@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float truthiness any dim=1",
+  "op": "any_dim",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float32",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "params",
+      "dtype": "int64",
+      "shape": [
+        2
+      ],
+      "values": [
+        1.0,
+        0.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "bool",
+      "shape": [
+        2
+      ],
+      "values": [
+        1.0,
+        0.0
+      ]
+    }
+  ],
+  "error": ""
+}

@@ -18,12 +18,10 @@ pub fn Engine.matmul(
         if out_dtype != .Bool { fail bloodtorch.core.BtError.UnsupportedDType }
     }
 
-    let a_m_rank: u64 = if a_vec { 1u64 } else { ra - 2u64 }
     let a_m = if a_vec { 1i64 } else { a.shape[ra - 2u64] }
     let a_k = if a_vec { a.shape[0] } else { a.shape[ra - 1u64] }
     let a_stride_m: i64 = if a_vec { 0i64 } else { a.strides[ra - 2u64] }
     let a_stride_k: i64 = if a_vec { a.strides[0] } else { a.strides[ra - 1u64] }
-    let b_n_rank: u64 = if b_vec { 1u64 } else { rb - 2u64 }
     let b_k = if b_vec { b.shape[0] } else { b.shape[rb - 2u64] }
     let b_n = if b_vec { 1i64 } else { b.shape[rb - 1u64] }
     let b_stride_k: i64 = if b_vec { b.strides[0] } else { b.strides[rb - 2u64] }

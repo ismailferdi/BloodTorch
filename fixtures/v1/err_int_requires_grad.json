@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "int64 tensor with requires_grad must fail NotDifferentiable",
+  "op": "err_int_requires_grad",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "int64",
+      "shape": [
+        2
+      ],
+      "values": [
+        1.0,
+        2.0
+      ]
+    }
+  ],
+  "outputs": [],
+  "error": "NotDifferentiable"
+}

@@ -5,58 +5,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `blood check` — typecheck and ownership check (auto-syncs disk).
-- `blood test` — run Blood tests; `blood test -k <substring>` filters, `--list` lists.
-- `blood lint` — soundness/style lints (currently non-blocking `needless_clone` advice remains).
-- `blood run bloodtorch.app.main` — run the native Blood vertical-slice example.
-- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` — build the native library
-  used by the Python frontend; rebuild after any `.blood` change before Python tests.
-- `PYTHONPATH=python python3 -m unittest discover -s tests/python` — Python frontend tests
-  (no PyTorch required).
-- `PYTHONPATH=python .venv-oracle/bin/python tests/compatibility/diff_core.py` — optional differential
-  tests against the pinned PyTorch 2.16.0+cpu reference in `.venv`.
-- `python3 tools/codegen/gen_ffi.py` — regenerate `ffi/ops.blood` after changing the operator
-  wrapper manifest.
-- `blood guide <topic>` / `blood guide std` — Blood language/stdlib reference for toolchain
-  0.0.26 (pinned in `package.blood`).
+- `blood test` — run Blood tests including golden fixtures; `blood test -k <substring>` filters.
+- `blood lint` — soundness/style lints.
+- `blood build bloodtorch.ffi --emit cdylib -o build/libbloodtorch.so` — build the C ABI cdylib;
+  count exports with `nm -D build/libbloodtorch.so | grep -c ' bt_'`.
+- `blood run bloodtorch.app.main` — run the native Blood example.
+- `blood run tools/inventory/summarize.blood` — regenerate inventory status summaries from
+  `compat/inventory.csv` (never hand-edit status tables).
 
-## Project layout and architecture
+## Layout and architecture
 
-BloodTorch is a CPU-first PyTorch rewrite: the computational core is Blood, Python is a thin
-ctypes frontend. See `ARCHITECTURE.md`, `PROGRESS.md`, `DECISIONS.md`, `COMPATIBILITY.md` for
-current status and decisions.
+BloodTorch is a Blood-native CPU PyTorch rewrite with no scripting-language bindings; see
+`ARCHITECTURE.md`, `PROGRESS.md`, `DECISIONS.md`, `COMPATIBILITY.md`.
 
-- `core/` — `DType` inventory/promotion, `Device`, `BtError`, raw little-endian encoding,
-  shape/stride/broadcast utilities, `Storage` (raw `Vec<u8>`).
-- `tensor/tensor.blood` — affine `Tensor` metadata (storage index + offset + shape/strides +
-  dtype/device/requires_grad/grad_fn/id).
-- `engine/` — `Engine` owns `storages: Vec<Storage>`, `nodes`, `grads`, `tensors` metadata table,
-  RNG state. Files add methods: `engine.blood` (core/creation/access), `elementwise.blood`,
-  `reductions.blood`, `views.blood`, `linalg.blood`, `cast.blood`, `backward.blood`,
-  `random.blood`. Views share storage by storage index; tensors are currently immutable
-  (no in-place ops), so autograd saved inputs reference live storage.
-- `autograd/graph.blood` — `OpKind`/`GraphNode`; ops attach nodes with `Engine.attach_node`
-  (keeps the Engine tensor table in sync for FFI).
-- `ffi/` — exported C ABI (`bt_*`) via `@export`; Engines live in `std.hot` shared boxes with
-  `u64` handles; status codes in `ffi/abi.blood::status_of`. `ffi/ops.blood` is generated.
-- `python/bloodtorch/` — ctypes binding (`_native.py`), Tensor wrapper (`tensor.py`), creation
-  (`_creation.py`), dtypes, `autograd/`, `nn/` (Module/Parameter/layers/losses/functional),
-  `optim/` (SGD/Adam/etc., orchestrated over native ops).
-- `main.blood` — native Blood example; `examples/` — Python examples; `tests/python/` —
-  frontend unit/integration tests; `tests/compatibility/diff_core.py` — differential tests
-  against PyTorch; `tools/compatibility/` — pinned reference catalog (PyTorch 2.16.0,
-  revision `3136e671b6655d0fc6b0ac390914ce030fdb473c`); `tools/codegen/gen_ffi.py`.
-- `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `PROGRESS.md`, `DECISIONS.md`,
-  `COMPATIBILITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `LICENSE`.
+- `packages/bloodtorch-core` — dtypes/promotion, Device, errors, encoding, shape/stride, Storage.
+- `packages/bloodtorch-tensor` — affine Tensor metadata.
+- `packages/bloodtorch-autograd` — OpKind/GraphNode.
+- `packages/bloodtorch-dispatch` — OpId/KernelKey/KernelRegistry.
+- `packages/bloodtorch-engine` — Engine arena, creation, elementwise/reductions/views/linalg
+  basics, in-place/version counters, autograd backward, RNG, dispatch glue.
+- `packages/bloodtorch-ffi` — C ABI exports (`bt_*`); `ops.blood` generated wrappers.
+- `packages/bloodtorch-app`, `bloodtorch-probes`, `bloodtorch-fixtures` — example, feature
+  probes, golden-fixture test runner.
+- `fixtures/v1/` — JSON fixture format v1 generated outside the repo from PyTorch 2.16.0+cpu;
+  generator lives at `~/bloodtorch-oracle/generate_fixtures`.
+- `compat/inventory.csv` — compatibility source of truth; `tools/inventory/summarize.blood`
+  regenerates status blocks.
 
 ## Working rules
 
 - Follow the Blood 0.0.26 skill (`~/.blood/toolchains/v0.0.26/share/skill/`): no `use`, `pub`/
-  `priv` everywhere, `let` is mutable (no `let mut`), parameters borrow unless `mut`/`move`,
-  explicit `fails`/`?`, one statement per line, full qualified paths.
-- Keep tensor computation, kernels, storage and autograd in Blood. Python orchestration may
-  call native ops; never move math into Python/C++, never link PyTorch at runtime.
-- Update `PROGRESS.md` (current state, tests, known limitations, next steps), `COMPATIBILITY.md`
-  statuses, and `CHANGELOG.md` when changing behavior; never claim work is complete without
-  actual passing tests.
-- Existing project instructions in `AGENTS.md` also apply: run `blood check` and `blood test`
-  after edits.
+  `priv` on items/fields, `let` mutable (no `let mut`), params borrow unless `mut`/`move`,
+  explicit `fails`/`?`, one statement per line, qualified paths.
+- Work on branch `complete-v1`; push after each milestone; merge to master only when all
+  definition-of-done criteria are met. Never push to master prematurely.
+- Keep computation in Blood; never link PyTorch/ATen/LibTorch; never add interpreter
+  dependencies. Golden fixtures come from the external oracle generator; never edit a fixture
+  to match an implementation.
+- Update `PROGRESS.md` with exact verification command output at each session end; update
+  `COMPATIBILITY.md` via `blood run tools/inventory/summarize.blood` and DECISIONS/CHANGELOG for
+  meaningful decisions/changes. Never count researched/designed as progress or claim
+  completion without validated tests.

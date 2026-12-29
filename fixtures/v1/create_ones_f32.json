@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "ones(2,2) float32",
+  "op": "ones",
+  "inputs": [
+    {
+      "name": "params",
+      "dtype": "int64",
+      "shape": [
+        2
+      ],
+      "values": [
+        2.0,
+        2.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float32",
+      "shape": [
+        2,
+        2
+      ],
+      "values": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "error": ""
+}

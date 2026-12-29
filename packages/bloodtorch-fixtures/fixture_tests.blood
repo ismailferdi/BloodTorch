@@ -1,0 +1,609 @@
+/// Golden fixture tests generated outside the repository from PyTorch 2.16.0+cpu.
+namespace bloodtorch.fixtures
+
+@derive(std.Json)
+pub struct FixtureTensor {
+    pub name: str
+    pub dtype: str
+    pub shape: Vec<i64>
+    pub values: Vec<f64>
+}
+
+@derive(std.Json)
+pub struct Fixture {
+    pub format_version: u64
+    pub torch_version: str
+    pub seed: u64
+    pub description: str
+    pub op: str
+    pub inputs: Vec<FixtureTensor>
+    pub outputs: Vec<FixtureTensor>
+    pub error: str
+}
+
+@derive(std.Json)
+pub struct FixtureIndex {
+    pub format_version: u64
+    pub torch_version: str
+    pub fixtures: Vec<str>
+}
+
+priv fn dtype_from_name(name: str) -> bloodtorch.core.DType fails { bloodtorch.core.BtError } {
+    match name {
+        "bool" => .Bool
+        "uint8" => .U8
+        "int8" => .I8
+        "int16" => .I16
+        "int32" => .I32
+        "int64" => .I64
+        "float16" => .F16
+        "bfloat16" => .BF16
+        "float32" => .F32
+        "float64" => .F64
+        "complex64" => .Complex64
+        "complex128" => .Complex128
+        _ => fail bloodtorch.core.BtError.UnsupportedDType
+    }
+}
+
+priv fn error_name(err: bloodtorch.core.BtError) -> str {
+    match err {
+        .ShapeMismatch => "ShapeMismatch"
+        .BroadcastIncompatible => "BroadcastIncompatible"
+        .InvalidShape => "InvalidShape"
+        .InvalidDimension => "InvalidDimension"
+        .InvalidReshape => "InvalidReshape"
+        .InvalidIndex => "InvalidIndex"
+        .InvalidArgument => "InvalidArgument"
+        .StorageOutOfBounds => "StorageOutOfBounds"
+        .StorageNotFound => "StorageNotFound"
+        .UnsupportedDType => "UnsupportedDType"
+        .UnsupportedOperation => "UnsupportedOperation"
+        .NotDifferentiable => "NotDifferentiable"
+        .AutogradNotApplicable => "AutogradNotApplicable"
+        .DeviceMismatch => "DeviceMismatch"
+        .DTypeMismatch => "DTypeMismatch"
+        .EmptyStorage => "EmptyStorage"
+        .InvalidPermutation => "InvalidPermutation"
+        .InvalidDTypeConversion => "InvalidDTypeConversion"
+        .RandomState => "RandomState"
+        .NotContiguous => "NotContiguous"
+        .GraphCycle => "GraphCycle"
+        .SavedTensorModified => "SavedTensorModified"
+        .SerializationError => "SerializationError"
+    }
+}
+
+priv fn find_input(fx: Fixture, name: str) -> FixtureTensor fails { bloodtorch.core.BtError } {
+    for i in 0..fx.inputs.len() {
+        if fx.inputs[i].name == name { return fx.inputs[i].clone() }
+    }
+    fail bloodtorch.core.BtError.InvalidArgument
+}
+
+priv fn find_output(fx: Fixture, name: str) -> FixtureTensor fails { bloodtorch.core.BtError } {
+    for i in 0..fx.outputs.len() {
+        if fx.outputs[i].name == name { return fx.outputs[i].clone() }
+    }
+    fail bloodtorch.core.BtError.InvalidArgument
+}
+
+priv fn make_tensor(
+    mut e: bloodtorch.engine.Engine,
+    t: FixtureTensor,
+    req: bool,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let dt = dtype_from_name(t.dtype)?
+    if dt == .Bool {
+        let vals: Vec<bool> = Vec.with_capacity<bool>(t.values.len())
+        for v in t.values { vals.push(v != 0.0) }
+        e.tensor_bool(vals, t.shape.clone(), dt, false)?
+    } else if dt.is_floating() || dt.is_complex() {
+        e.tensor_f64(t.values.clone(), t.shape.clone(), dt, req)?
+    } else {
+        let vals: Vec<i64> = Vec.with_capacity<i64>(t.values.len())
+        for v in t.values { vals.push(v.to_i64()) }
+        e.tensor_i64(vals, t.shape.clone(), dt, req)?
+    }
+}
+
+priv fn values_i64(t: FixtureTensor) -> Vec<i64> {
+    let out: Vec<i64> = Vec.with_capacity<i64>(t.values.len())
+    for v in t.values { out.push(v.to_i64()) }
+    out
+}
+
+priv fn compare_tensor(
+    mut e: bloodtorch.engine.Engine,
+    got: bloodtorch.tensor.Tensor,
+    exp: FixtureTensor,
+) -> () fails { bloodtorch.core.BtError } {
+    let dt = dtype_from_name(exp.dtype)?
+    if got.dtype != dt { fail bloodtorch.core.BtError.DTypeMismatch }
+    if !bloodtorch.core.shapes_equal(got.shape.clone(), exp.shape.clone()) {
+        fail bloodtorch.core.BtError.ShapeMismatch
+    }
+    let n = got.numel()
+    if n != exp.values.len() { fail bloodtorch.core.BtError.InvalidArgument }
+    for i in 0..n {
+        let want = exp.values[i]
+        if dt == .Bool {
+            let g = if e.read_bool(got, i)? { 1.0 } else { 0.0 }
+            if g != want { fail bloodtorch.core.BtError.InvalidArgument }
+        } else if dt.is_floating() {
+            let g = e.read_f64(got, i)?
+            if g.is_nan() && want.is_nan() { continue }
+            let diff = if g > want { g - want } else { want - g }
+            let aw = if want < 0.0 { -want } else { want }
+            let tol = match dt {
+                .F64 => 1e-7 + 1e-7 * aw
+                .F32 => 1e-5 + 1e-5 * aw
+                _ => 1e-2 + 1e-2 * aw
+            }
+            if diff > tol { fail bloodtorch.core.BtError.InvalidArgument }
+        } else {
+            let g = e.read_i64(got, i)?.to_f64()
+            if g != want { fail bloodtorch.core.BtError.InvalidArgument }
+        }
+    }
+}
+
+priv fn check_output(
+    mut e: bloodtorch.engine.Engine,
+    got: bloodtorch.tensor.Tensor,
+    fx: Fixture,
+) -> () fails { bloodtorch.core.BtError } {
+    let exp = find_output(fx, "out")?
+    compare_tensor(mut e, got, exp)?
+}
+
+priv fn check_grad_outputs(
+    mut e: bloodtorch.engine.Engine,
+    out: bloodtorch.tensor.Tensor,
+    inputs: Vec<bloodtorch.tensor.Tensor>,
+    fx: Fixture,
+) -> () fails { bloodtorch.core.BtError } {
+    let z = e.sum(out)?
+    e.backward(z)?
+    let exp_out = find_output(fx, "out")?
+    compare_tensor(mut e, out, exp_out)?
+    for i in 0..inputs.len() {
+        let gname = "grad_${fx.inputs[i].name}"
+        let exp = find_output(fx, gname)?
+        let gopt = e.grad(inputs[i])
+        match gopt {
+            .Some(g) => compare_tensor(mut e, g, exp)?
+            .None => fail bloodtorch.core.BtError.NotDifferentiable
+        }
+    }
+    ()
+}
+
+priv fn scalar_f64(mut e: bloodtorch.engine.Engine, v: f64) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    let sh: Vec<i64> = Vec.new()
+    e.full(sh, v, .F64, false)?
+}
+
+priv fn binary_named(
+    mut e: bloodtorch.engine.Engine,
+    op: str,
+    a: bloodtorch.tensor.Tensor,
+    b: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    match op {
+        "add" => e.add(a, b)?
+        "sub" => e.sub(a, b)?
+        "mul" => e.mul(a, b)?
+        "div" => e.div(a, b)?
+        "pow" => e.pow(a, b)?
+        "maximum" => e.maximum(a, b)?
+        "minimum" => e.minimum(a, b)?
+        "floor_divide" => e.floor_divide(a, b)?
+        "remainder" => e.remainder(a, b)?
+        "eq" => e.eq(a, b)?
+        "ne" => e.ne(a, b)?
+        "lt" => e.lt(a, b)?
+        "le" => e.le(a, b)?
+        "gt" => e.gt(a, b)?
+        "ge" => e.ge(a, b)?
+        _ => fail bloodtorch.core.BtError.UnsupportedOperation
+    }
+}
+
+priv fn unary_named(
+    mut e: bloodtorch.engine.Engine,
+    op: str,
+    a: bloodtorch.tensor.Tensor,
+) -> bloodtorch.tensor.Tensor fails { bloodtorch.core.BtError } {
+    match op {
+        "neg" => e.neg(a)?
+        "abs" => e.abs(a)?
+        "exp" => e.exp(a)?
+        "log" => e.log(a)?
+        "sqrt" => e.sqrt(a)?
+        "sin" => e.sin(a)?
+        "cos" => e.cos(a)?
+        "tanh" => e.tanh(a)?
+        "relu" => e.relu(a)?
+        "sigmoid" => e.sigmoid(a)?
+        "floor" => e.floor(a)?
+        "ceil" => e.ceil(a)?
+        "round" => e.round(a)?
+        "trunc" => e.trunc(a)?
+        "sign" => e.sign(a)?
+        "reciprocal" => e.reciprocal(a)?
+        "square" => e.square(a)?
+        "log1p" => e.log1p(a)?
+        "expm1" => e.expm1(a)?
+        "erf" => e.erf(a)?
+        _ => fail bloodtorch.core.BtError.UnsupportedOperation
+    }
+}
+
+priv fn run_error_fixture(
+    mut e: bloodtorch.engine.Engine,
+    fx: Fixture,
+) -> () fails { bloodtorch.core.BtError } {
+    match fx.op {
+        "err_reshape_bad" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let _ = e.reshape(a, [4i64, 2i64])?
+        }
+        "err_bad_dim" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let dims: Vec<i64> = [5i64]
+            let _ = e.sum_dim(a, dims, false)?
+        }
+        "err_broadcast" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let b = make_tensor(mut e, find_input(fx, "b")?, false)?
+            let _ = e.add(a, b)?
+        }
+        "err_int_requires_grad" => {
+            let a = find_input(fx, "a")?
+            let vals = values_i64(a.clone())
+            let dt = dtype_from_name(a.dtype)?
+            let _ = e.tensor_i64(vals, a.shape.clone(), dt, true)?
+        }
+        _ => {
+            let _ = e.add(make_tensor(mut e, find_input(fx, "a")?, false)?, make_tensor(mut e, find_input(fx, "b")?, false)?)?
+        }
+    }
+    ()
+}
+
+priv fn run_fixture(
+    mut e: bloodtorch.engine.Engine,
+    fx: Fixture,
+) -> () fails { bloodtorch.core.BtError } {
+    let op = fx.op.clone()
+    match op {
+        "add" | "sub" | "mul" | "div" | "pow" | "maximum" | "minimum" |
+        "floor_divide" | "remainder" | "eq" | "ne" | "lt" | "le" | "gt" | "ge" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let b = make_tensor(mut e, find_input(fx, "b")?, false)?
+            let out = binary_named(mut e, op, a, b)?
+            check_output(mut e, out, fx)?
+        }
+        "neg" | "abs" | "exp" | "log" | "sqrt" | "sin" | "cos" | "tanh" | "relu" |
+        "sigmoid" | "floor" | "ceil" | "round" | "trunc" | "sign" | "reciprocal" |
+        "square" | "log1p" | "expm1" | "erf" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = unary_named(mut e, op, a)?
+            check_output(mut e, out, fx)?
+        }
+        "sum" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = e.sum(a)?
+            check_output(mut e, out, fx)?
+        }
+        "mean" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = e.mean(a)?
+            check_output(mut e, out, fx)?
+        }
+        "prod" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = e.prod(a)?
+            check_output(mut e, out, fx)?
+        }
+        "sum_dim" | "mean_dim" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let dims: Vec<i64> = [p[0]]
+            let out = if op == "sum_dim" { e.sum_dim(a, dims, p[1] != 0)? } else { e.mean_dim(a, dims, p[1] != 0)? }
+            check_output(mut e, out, fx)?
+        }
+        "argmax_all" | "argmin_all" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = if op == "argmax_all" { e.argmax_all(a)? } else { e.argmin_all(a)? }
+            check_output(mut e, out, fx)?
+        }
+        "argmax_dim" | "argmin_dim" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = if op == "argmax_dim" { e.argmax_dim(a, p[0], p[1] != 0)? } else { e.argmin_dim(a, p[0], p[1] != 0)? }
+            check_output(mut e, out, fx)?
+        }
+        "all_all" | "any_all" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = if op == "all_all" { e.all_all(a)? } else { e.any_all(a)? }
+            check_output(mut e, out, fx)?
+        }
+        "all_dim" | "any_dim" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = if op == "all_dim" { e.all_dim(a, p[0], p[1] != 0)? } else { e.any_dim(a, p[0], p[1] != 0)? }
+            check_output(mut e, out, fx)?
+        }
+        "clamp" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let lo = find_input(fx, "min")?.values[0]
+            let hi = find_input(fx, "max")?.values[0]
+            let out = e.clamp(a, lo, hi)?
+            check_output(mut e, out, fx)?
+        }
+        "reshape" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.reshape(a, p)?
+            check_output(mut e, out, fx)?
+        }
+        "transpose" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.transpose(a, p[0], p[1])?
+            check_output(mut e, out, fx)?
+        }
+        "permute" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.permute(a, p)?
+            check_output(mut e, out, fx)?
+        }
+        "unsqueeze" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.unsqueeze(a, p[0])?
+            check_output(mut e, out, fx)?
+        }
+        "squeeze" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let out = e.squeeze(a)?
+            check_output(mut e, out, fx)?
+        }
+        "expand" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.expand(a, p)?
+            check_output(mut e, out, fx)?
+        }
+        "slice" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.slice(a, p[0], p[1], p[2], p[3])?
+            check_output(mut e, out, fx)?
+        }
+        "select" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.select(a, p[0], p[1])?
+            check_output(mut e, out, fx)?
+        }
+        "cat" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let b = make_tensor(mut e, find_input(fx, "b")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let items: Vec<bloodtorch.tensor.Tensor> = [a, b]
+            let out = e.cat(items, p[0])?
+            check_output(mut e, out, fx)?
+        }
+        "stack" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let b = make_tensor(mut e, find_input(fx, "b")?, false)?
+            let p = values_i64(find_input(fx, "params")?)
+            let items: Vec<bloodtorch.tensor.Tensor> = [a, b]
+            let out = e.stack(items, p[0])?
+            check_output(mut e, out, fx)?
+        }
+        "transpose_contiguous" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let t = e.transpose(a, 0, 1)?
+            let out = e.contiguous(t)?
+            check_output(mut e, out, fx)?
+        }
+        "transpose_clone" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let t = e.transpose(a, 0, 1)?
+            let out = e.clone_tensor(t)?
+            check_output(mut e, out, fx)?
+        }
+        "matmul" | "mm" | "bmm" | "dot" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, false)?
+            let b = make_tensor(mut e, find_input(fx, "b")?, false)?
+            let out = if op == "matmul" { e.matmul(a, b)? }
+                else if op == "mm" { e.mm(a, b)? }
+                else if op == "bmm" { e.bmm(a, b)? }
+                else { e.dot(a, b)? }
+            check_output(mut e, out, fx)?
+        }
+        "zeros" | "ones" => {
+            let exp = find_output(fx, "out")?
+            let dt = dtype_from_name(exp.dtype)?
+            let out = if op == "zeros" { e.zeros(exp.shape.clone(), dt, false)? } else { e.ones(exp.shape.clone(), dt, false)? }
+            check_output(mut e, out, fx)?
+        }
+        "full" => {
+            let exp = find_output(fx, "out")?
+            let dt = dtype_from_name(exp.dtype)?
+            let v = find_input(fx, "params")?.values[0]
+            let shape = values_i64(find_input(fx, "shape")?)
+            let out = e.full(shape, v, dt, false)?
+            check_output(mut e, out, fx)?
+        }
+        "eye" => {
+            let exp = find_output(fx, "out")?
+            let dt = dtype_from_name(exp.dtype)?
+            let p = values_i64(find_input(fx, "params")?)
+            let out = e.eye(p[0].to_u64(), p[1].to_u64(), dt, false)?
+            check_output(mut e, out, fx)?
+        }
+        "arange" => {
+            let exp = find_output(fx, "out")?
+            let dt = dtype_from_name(exp.dtype)?
+            let p = find_input(fx, "params")?.values
+            let out = e.arange(p[0], p[1], p[2], dt, false)?
+            check_output(mut e, out, fx)?
+        }
+        "linspace" => {
+            let exp = find_output(fx, "out")?
+            let dt = dtype_from_name(exp.dtype)?
+            let p = find_input(fx, "params")?.values
+            let out = e.linspace(p[0], p[1], p[2].to_i64().to_u64(), dt, false)?
+            check_output(mut e, out, fx)?
+        }
+        "logspace" => {
+            let exp = find_output(fx, "out")?
+            let dt = dtype_from_name(exp.dtype)?
+            let p = find_input(fx, "params")?.values
+            let out = e.logspace(p[0], p[1], p[2].to_i64().to_u64(), p[3], dt, false)?
+            check_output(mut e, out, fx)?
+        }
+        "grad_x2_sin" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let t1 = e.mul(x.clone(), x.clone())?
+            let t2 = e.sin(x.clone())?
+            let out = e.add(t1, t2)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_log_x2p1" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let sq = e.mul(x.clone(), x.clone())?
+            let one = scalar_f64(mut e, 1.0)?
+            let sum = e.add(sq, one)?
+            let out = e.log(sum)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_pow" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let three = scalar_f64(mut e, 3.0)?
+            let xp3 = e.add(x.clone(), three.clone())?
+            let out = e.pow(xp3, three)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_broadcast" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let c = e.tensor_f64([1.5, 2.0], [2i64, 1i64], .F64, false)?
+            let out = e.mul(x.clone(), c)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_matmul" => {
+            let a = make_tensor(mut e, find_input(fx, "a")?, true)?
+            let b = make_tensor(mut e, find_input(fx, "b")?, true)?
+            let out = e.matmul(a.clone(), b.clone())?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [a, b]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_maximum" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let zero = e.zeros(x.shape.clone(), .F64, false)?
+            let out = e.maximum(x.clone(), zero)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_activations" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let r = e.relu(x.clone())?
+            let s = e.sigmoid(r)?
+            let out = e.tanh(s)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_slice_select" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let r = e.reshape(x.clone(), [2i64, 2i64])?
+            let out = e.select(r, 1, 1)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_cat" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let two_s = scalar_f64(mut e, 2.0)?
+            let two = e.mul(x.clone(), two_s)?
+            let items: Vec<bloodtorch.tensor.Tensor> = [x.clone(), two]
+            let out = e.cat(items, 0)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_perm" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let r = e.reshape(x.clone(), [2i64, 2i64])?
+            let t = e.transpose(r, 0, 1)?
+            let out = e.unsqueeze(t, 0)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_ext_unary" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let a = e.square(x.clone())?
+            let b = e.reciprocal(x.clone())?
+            let c = e.log1p(x.clone())?
+            let d = e.expm1(x.clone())?
+            let f = e.erf(x.clone())?
+            let ab = e.add(a, b)?
+            let cd = e.add(c, d)?
+            let abc = e.add(ab, cd)?
+            let out = e.add(abc, f)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_clamp" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let out = e.clamp(x.clone(), -1.0, 1.5)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        "grad_floor_sign" => {
+            let x = make_tensor(mut e, find_input(fx, "x")?, true)?
+            let f = e.floor(x.clone())?
+            let s = e.sign(x.clone())?
+            let out = e.add(f, s)?
+            let ins: Vec<bloodtorch.tensor.Tensor> = [x]
+            check_grad_outputs(mut e, out, ins, fx)?
+        }
+        _ => fail bloodtorch.core.BtError.UnsupportedOperation
+    }
+    ()
+}
+
+test "golden fixtures reproduce PyTorch 2.16.0 CPU" {
+    provide { std.sys.Host } {
+        let idx_text = std.sys.Fs.read_text("fixtures/v1/index.json")?
+        let idx = std.json.decode<FixtureIndex>(idx_text)?
+        assert idx.format_version == 1u64
+        assert idx.torch_version == "2.16.0+cpu"
+        for name in idx.fixtures {
+            let path = "fixtures/v1/${name}"
+            let txt = std.sys.Fs.read_text(path)?
+            let fx = std.json.decode<Fixture>(txt)?
+            assert fx.format_version == 1u64
+            assert fx.torch_version == idx.torch_version
+            let e = bloodtorch.engine.Engine.new()
+            if fx.error != "" {
+                let r = try run_error_fixture(mut e, fx.clone())
+                assert r.is_err()
+                match r {
+                    .Err(err) => assert error_name(err) == fx.error
+                    .Ok(_) => assert false
+                }
+            } else {
+                run_fixture(mut e, fx)?
+                assert true
+            }
+        }
+    }
+}

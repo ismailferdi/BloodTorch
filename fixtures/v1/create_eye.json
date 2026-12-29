@@ -1,0 +1,45 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "eye(3,4) float64",
+  "op": "eye",
+  "inputs": [
+    {
+      "name": "params",
+      "dtype": "int64",
+      "shape": [
+        2
+      ],
+      "values": [
+        3.0,
+        4.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        3,
+        4
+      ],
+      "values": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ]
+    }
+  ],
+  "error": ""
+}

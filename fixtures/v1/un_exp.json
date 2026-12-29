@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "float64 unary exp",
+  "op": "exp",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "float64",
+      "shape": [
+        5
+      ],
+      "values": [
+        -2.5,
+        -1.2,
+        0.0,
+        0.7,
+        2.3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        5
+      ],
+      "values": [
+        0.0820849986238988,
+        0.30119421191220214,
+        1.0,
+        2.0137527074704766,
+        9.974182454814718
+      ]
+    }
+  ],
+  "error": ""
+}

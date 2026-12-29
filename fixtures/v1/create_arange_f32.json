@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "arange(0,1,0.25) float32",
+  "op": "arange",
+  "inputs": [
+    {
+      "name": "params",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.0,
+        1.0,
+        0.25
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float32",
+      "shape": [
+        4
+      ],
+      "values": [
+        0.0,
+        0.25,
+        0.5,
+        0.75
+      ]
+    }
+  ],
+  "error": ""
+}

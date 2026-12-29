@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "int64 true division promotes to float32",
+  "op": "div",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "int64",
+      "shape": [
+        3
+      ],
+      "values": [
+        1.0,
+        2.0,
+        3.0
+      ]
+    },
+    {
+      "name": "b",
+      "dtype": "int64",
+      "shape": [
+        3
+      ],
+      "values": [
+        2.0,
+        2.0,
+        4.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float32",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.5,
+        1.0,
+        0.75
+      ]
+    }
+  ],
+  "error": ""
+}

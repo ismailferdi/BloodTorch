@@ -6,6 +6,7 @@ Workspace {
         "packages/bloodtorch-autograd",
         "packages/bloodtorch-dispatch",
         "packages/bloodtorch-engine",
+        "packages/bloodtorch-fixtures",
         "packages/bloodtorch-ffi",
         "packages/bloodtorch-app",
         "packages/bloodtorch-probes",

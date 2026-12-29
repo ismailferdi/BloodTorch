@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "bool all over all elements",
+  "op": "all_all",
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "bool",
+      "shape": [
+        2,
+        3
+      ],
+      "values": [
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "bool",
+      "shape": [],
+      "values": [
+        0.0
+      ]
+    }
+  ],
+  "error": ""
+}

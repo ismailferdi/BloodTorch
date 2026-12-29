@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "arange(0,10,2) int64",
+  "op": "arange",
+  "inputs": [
+    {
+      "name": "params",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.0,
+        10.0,
+        2.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "int64",
+      "shape": [
+        5
+      ],
+      "values": [
+        0.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0
+      ]
+    }
+  ],
+  "error": ""
+}

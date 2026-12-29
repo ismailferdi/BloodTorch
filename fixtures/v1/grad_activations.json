@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "torch_version": "2.16.0+cpu",
+  "seed": 0,
+  "description": "tanh(sigmoid(relu(x)))",
+  "op": "grad_activations",
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        -1.0,
+        0.5,
+        2.0
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.46211715726000974,
+        0.5528380361040345,
+        0.7068184091418055
+      ]
+    },
+    {
+      "name": "grad_x",
+      "dtype": "float64",
+      "shape": [
+        3
+      ],
+      "values": [
+        0.0,
+        0.16317955251342312,
+        0.052539602418604156
+      ]
+    }
+  ],
+  "error": ""
+}
