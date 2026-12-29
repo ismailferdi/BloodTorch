@@ -1,0 +1,6 @@
+git status --short before:
+?? compat/verification/2026-12-29-c9ef655/
+no stdout; exit=0
+git status --short after:
+?? compat/verification/2026-12-29-c9ef655/
+exit=0

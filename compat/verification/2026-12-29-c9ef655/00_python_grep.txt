@@ -1,0 +1,46 @@
+CONTRIBUTING.md:44:needs Python and torch 2.16.0+cpu and writes raw JSON into `compat/bench_raw/`. It is not part
+CONTRIBUTING.md:65:Python and torch 2.16.0+cpu (external virtual environment), and regenerated fixtures are
+CONTRIBUTING.md:70:The fixture generator lives outside this repository at `~/bloodtorch-oracle/`. It needs Python
+NON_GOALS.md:28:8. **Python bindings and Python runtime computation are excluded from this repository.**
+compat/GENERATOR.md:3:The repository contains no Python or other scripting-runtime code. Generators and reference
+compat/GENERATOR.md:8:- Path: `~/bloodtorch-oracle/bench/pytorch_bench.py`
+compat/GENERATOR.md:17:  ~/bloodtorch-oracle/.venv/bin/python tools/bench/pytorch_bench.py compat/bench_raw/2026-12-29-5a6f0b6.json
+compat/GENERATOR.md:26:and requires Python and torch 2.16.0+cpu in the external oracle environment.
+compat/verification/2026-12-29-5a6f0b6/12_pytorch_bench.txt:1:/home/ismailferdi/bloodtorch-oracle/.venv/lib/python3.14/site-packages/torch/_subclasses/functional_tensor.py:376: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+compat/verification/2026-12-29/10_git_grep.txt:1:NON_GOALS.md:28:8. **Python bindings and Python runtime computation are excluded from this repository.**
+compat/verification/2026-12-29/10_git_grep.txt:2:PROGRESS.md:122:`git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md'`)
+compat/verification/2026-12-29/10_git_grep.txt:3:PROGRESS.md:125:LIMITATIONS.md:16:| No operator overloading | Native Blood API must use functions/methods (`e.add(a,b)`) | Python frontend provides operators; native API is explicit method-based |
+compat/verification/2026-12-29/10_git_grep.txt:4:PROGRESS.md:126:NON_GOALS.md:28:8. **Python-only runtime computation** — Python modules (`nn`, `optim`, etc.) orchestrate native
+compat/verification/2026-12-29/10_git_grep.txt:5:PROGRESS.md:127:NON_GOALS.md:29:   Blood ops; implementing tensor math in Python is a non-goal.
+compat/verification/2026-12-29/10_git_grep.txt:6:PROGRESS.md:128:PROGRESS.md:19:**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify Python-free
+compat/verification/2026-12-29/10_git_grep.txt:7:PROGRESS.md:131:ROADMAP.md:68:- [x] Python frontend `nn`: Module/Parameter/buffers/state_dict/parameters/modules/hooks-less
+compat/verification/2026-12-29/10_git_grep.txt:8:PROGRESS.md:132:ROADMAP.md:71:- [x] Python `nn.functional`: linear, activations, softmax/log_softmax, MSE/L1/SmoothL1/CE/NLL/
+compat/verification/2026-12-29/10_git_grep.txt:9:PROGRESS.md:133:ROADMAP.md:73:- [ ] Native Blood `nn` package (module system and layers in Blood, not only Python orchestration).
+compat/verification/2026-12-29/10_git_grep.txt:10:PROGRESS.md:134:ROADMAP.md:80:- [x] Python `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW, RMSprop,
+compat/verification/2026-12-29/10_git_grep.txt:11:PROGRESS.md:135:ROADMAP.md:82:- [ ] Python schedulers: not yet implemented.
+compat/verification/2026-12-29/10_git_grep.txt:12:PROGRESS.md:136:ROADMAP.md:86:  LBFGS two-loop recursion; ASGD and Rprop are oracle-matched in the Python frontend).
+compat/verification/2026-12-29/10_git_grep.txt:13:PROGRESS.md:137:ROADMAP.md:121:- [x] Thin Python frontend + ctypes C ABI with status/error propagation.
+compat/verification/2026-12-29/10_git_grep.txt:14:PROGRESS.md:138:ROADMAP.md:123:- [ ] Complete PyTorch-like Python package organization for all documented submodules
+compat/verification/2026-12-29/10_git_grep.txt:15:PROGRESS.md:139:ROADMAP.md:126:- [ ] Python packaging (`pyproject.toml` install with bundled/loaded native library).
+compat/verification/2026-12-29/10_git_grep.txt:16:PROGRESS.md:140:packages/bloodtorch-core/dtype.blood:104:/// PyTorch's default scalar dtype for Python-like scalars.
+compat/verification/2026-12-29/10_git_grep.txt:17:PROGRESS.md:141:packages/bloodtorch-ffi/abi.blood:1:/// C ABI exported for the Python and other-language frontends. All tensor computation
+compat/verification/2026-12-29/10_git_grep.txt:18:PROGRESS.md:145:`git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md'`)
+compat/verification/2026-12-29/10_git_grep.txt:19:PROGRESS.md:152:CONTRIBUTING.md:25:The fixture generator lives outside this repository at `~/bloodtorch-oracle/`. It needs Python
+compat/verification/2026-12-29/10_git_grep.txt:20:PROGRESS.md:153:NON_GOALS.md:28:8. **Python bindings and Python runtime computation are excluded from this repository.**
+compat/verification/2026-12-29/10_git_grep.txt:21:PROGRESS.md:154:PROGRESS.md:122:`git grep -n -i -I 'python\|\.py\b' -- ':!CHANGELOG.md'`)
+compat/verification/2026-12-29/10_git_grep.txt:22:PROGRESS.md:155:PROGRESS.md:125:LIMITATIONS.md:16:| No operator overloading | Native Blood API must use functions/methods (`e.add(a,b)`) | Python frontend provides operators; native API is explicit method-based |
+compat/verification/2026-12-29/10_git_grep.txt:23:PROGRESS.md:156:PROGRESS.md:126:NON_GOALS.md:28:8. **Python-only runtime computation** — Python modules (`nn`, `optim`, etc.) orchestrate native
+compat/verification/2026-12-29/10_git_grep.txt:24:PROGRESS.md:157:PROGRESS.md:127:NON_GOALS.md:29:   Blood ops; implementing tensor math in Python is a non-goal.
+compat/verification/2026-12-29/10_git_grep.txt:25:PROGRESS.md:158:PROGRESS.md:128:PROGRESS.md:19:**Step 1 — Remove all scripting-language tooling, establish golden fixtures, verify Python-free
+compat/verification/2026-12-29/10_git_grep.txt:26:PROGRESS.md:159:PROGRESS.md:131:ROADMAP.md:68:- [x] Python frontend `nn`: Module/Parameter/buffers/state_dict/parameters/modules/hooks-less
+compat/verification/2026-12-29/10_git_grep.txt:27:PROGRESS.md:160:PROGRESS.md:132:ROADMAP.md:71:- [x] Python `nn.functional`: linear, activations, softmax/log_softmax, MSE/L1/SmoothL1/CE/NLL/
+compat/verification/2026-12-29/10_git_grep.txt:28:PROGRESS.md:161:PROGRESS.md:133:ROADMAP.md:73:- [ ] Native Blood `nn` package (module system and layers in Blood, not only Python orchestration).
+compat/verification/2026-12-29/10_git_grep.txt:29:PROGRESS.md:162:PROGRESS.md:134:ROADMAP.md:80:- [x] Python `optim`: SGD (momentum/dampening/nesterov/weight_decay), Adam, AdamW, RMSprop,
+compat/verification/2026-12-29/10_git_grep.txt:30:PROGRESS.md:163:PROGRESS.md:135:ROADMAP.md:82:- [ ] Python schedulers: not yet implemented.
+compat/verification/2026-12-29/10_git_grep.txt:31:PROGRESS.md:164:PROGRESS.md:136:ROADMAP.md:86:  LBFGS two-loop recursion; ASGD and Rprop are oracle-matched in the Python frontend).
+compat/verification/2026-12-29/10_git_grep.txt:32:PROGRESS.md:165:PROGRESS.md:137:ROADMAP.md:121:- [x] Thin Python frontend + ctypes C ABI with status/error propagation.
+compat/verification/2026-12-29/10_git_grep.txt:33:PROGRESS.md:166:PROGRESS.md:138:ROADMAP.md:123:- [ ] Complete PyTorch-like Python package organization for all documented submodules
+compat/verification/2026-12-29/10_git_grep.txt:34:PROGRESS.md:167:PROGRESS.md:139:ROADMAP.md:126:- [ ] Python packaging (`pyproject.toml` install with bundled/loaded native library).
+compat/verification/2026-12-29/10_git_grep.txt:35:PROGRESS.md:168:PROGRESS.md:140:packages/bloodtorch-core/dtype.blood:104:/// PyTorch's default scalar dtype for Python-like scalars.
+compat/verification/2026-12-29/10_git_grep.txt:36:PROGRESS.md:169:PROGRESS.md:141:packages/bloodtorch-ffi/abi.blood:1:/// C ABI exported for the Python and other-language frontends. All tensor computation
+exit=0
